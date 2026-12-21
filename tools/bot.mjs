@@ -30,7 +30,7 @@ for (const s of opt.sets) { // a.b.c=値
   const [k, val] = s.split('='), path = k.split('.');
   let o = CFG; for (let i = 0; i < path.length - 1; i++) o = o[path[i]];
   const last = path[path.length - 1];
-  o[last] = val.includes(',') ? val.split(',').map(Number) : isNaN(+val) ? val : +val;
+  o[last] = val === 'true' ? true : val === 'false' ? false : val.includes(',') ? val.split(',').map(Number) : isNaN(+val) ? val : +val;
 }
 
 // 腕前。tap=パズルを1手打つ間隔(秒)、boost=客タップの間隔、cut=手動カットの間隔（0=しない）、miss=おすすめ以外を打つ確率
@@ -66,9 +66,10 @@ function playDay(g, P, brain) {
       tapT -= STEP;
       if (tapT <= 0) {
         tapT = P.tap * brain.rng.range(0.7, 1.3);
-        if (!FA.factoryFull(g)) {
+        const full = FA.factoryFull(g);
+        if (!full || (CFG.tank.makeNeeded && !FA.bodiesFull(g))) { // 満杯でも、欲しいのに無い味だけは作れる（PZ.canMake）
           let mv = null;
-          if (brain.rng.next() < P.miss) mv = randomGroup(g);
+          if (!full && brain.rng.next() < P.miss) mv = randomGroup(g);
           if (!mv) {
             const b = PZ.bestGroup(g);
             if (b) {

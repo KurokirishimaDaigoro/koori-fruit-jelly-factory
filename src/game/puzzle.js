@@ -1,6 +1,6 @@
 // パズル: 同じフルーツ3個以上の塊をタップ消し → 工場へ落とす。凍結・霜・まとめ消し。
 import { CFG } from './config.js';
-import { factoryFull } from './factory.js';
+import { factoryFull, bodiesFull } from './factory.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -74,7 +74,7 @@ function deliver(g, t, frozen, n, x) {
 
 export function tapCell(g, x, y) {
   const p = at(g, x, y); if (!p || p.off < -4) return false;
-  if (factoryFull(g)) { g.lock = 1.4; g.emit('full'); return false; }
+  if (factoryFull(g) && (p.frozen || !canMake(g, p.t))) { g.lock = 1.4; g.emit('full'); return false; }
   g.idleT = 0; g.hintT = 0.05; g.started = true;
   if (p.frozen) { // 凍ったピースを直接タップ: 凍ったまま工場へ
     g.grid[x][y] = null;
@@ -135,6 +135,13 @@ export function freezeRandom(g, k) {
 }
 
 // 味ごとの「足りない量」= 待っている客の残り需要 −（ゼリー受け＋工場にある量）。ヒント・オートピッカー・ボットが使う
+// その味をいま工場へ送れるか。満杯でも、客が欲しいのにゼリー受け・工場・落下中のどこにも足りない味だけは
+// 足りない分だけ受け付ける（満杯→パズルが止まる→欲しい味が作れない、の詰みを防ぐ。CFG.tank.makeNeeded）
+export function canMake(g, t, need) {
+  if (!factoryFull(g)) return true;
+  return CFG.tank.makeNeeded && !bodiesFull(g) && (need || needBy(g))[t] > 0.05;
+}
+
 export function needBy(g) {
   const need = [0, 0, 0, 0, 0];
   for (const cu of g.cust) if (cu && (cu.st === 'wait' || cu.st === 'in')) {
@@ -147,12 +154,13 @@ export function needBy(g) {
   return need;
 }
 
-// おすすめのマッチ。足りない味を優先し、余っている味は避ける
+// おすすめのマッチ。足りない味を優先し、余っている味は避ける。満杯のときは、いま送れる味だけ（canMake）
 export function bestGroup(g) {
   const need = needBy(g), want = need.map(n => (n > 0 ? Math.min(n, 3) * 2 : -Math.max(0, -n - 2) * 0.6));
+  const full = factoryFull(g), ok = need.map((_, t) => !full || canMake(g, t, need));
   const seen = new Set(); let best = null, bs = -1e9;
   for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
-    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y)) continue;
+    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y) || !ok[p.t]) continue;
     const grp = findGroup(g, x, y); for (const [a, b] of grp) seen.add(a + ',' + b);
     if (grp.length < 3) continue;
     const th = new Set();
@@ -160,7 +168,7 @@ export function bestGroup(g) {
     const s = grp.length * 0.6 + want[p.t] + th.size * 1.2;
     if (s > bs) { bs = s; best = { x, y, g: grp }; }
   }
-  if (best) return best;
+  if (best || full) return best;
   let fb = null, fs = -1e9; // 通常のマッチがないときは凍ったピース
   for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
     const p = g.grid[x][y]; if (!p || !p.frozen || p.off < -4) continue;

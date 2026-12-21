@@ -55,7 +55,7 @@ while (Date.now() - t0 < 12 * 60 * 1000) {
   const s = await S();
   if (s.day !== lastDay && s.st === 'play' && !s.modal) {
     lastDay = s.day; say(`DAY ${s.day} 開始 quota=${s.quota} fest=${s.fest} ease=${s.ease} coins=${s.coins} slots=[${s.slots}] tip=${s.tip || '-'}`);
-    const note = await page.evaluate(() => (__kfj.R.texts.find(t => t.size === 13 && t.life > 2) || {}).s || '');
+    const note = await page.evaluate(() => (__kfj.R.texts.find(t => /どんどん|ゆったり|かたさ/.test(t.s)) || {}).s || '');
     if (note) say(`  開店のひとこと: ${note}`);
     if (s.day > 1 && !seen.has('start' + s.day)) { seen.add('start' + s.day); await shot(`d${s.day}-start`); }
     if (s.tip && !seen.has('tip' + s.day)) { seen.add('tip' + s.day); await shot(`d${s.day}-tip`); }

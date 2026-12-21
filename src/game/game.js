@@ -217,7 +217,7 @@ export class Game {
       this.pickT -= dt;
       if (this.pickT <= 0) {
         this.pickT = this.pickGap();
-        const bg = this.holdArm < 0 && !FA.factoryFull(this) ? PZ.bestGroup(this) : null; // ホールド選択中は待つ（元ゲームと同じ）
+        const bg = this.holdArm < 0 ? PZ.bestGroup(this) : null; // ホールド選択中は待つ（元ゲームと同じ）。満杯なら送れる味だけ返る
         if (bg && bg.frozen) { this.pickHalf = !this.pickHalf; if (!this.pickHalf) PZ.tapCell(this, bg.x, bg.y); }
         else if (bg) { this.pickHalf = false; PZ.tapCell(this, bg.x, bg.y); } else this.pickT = 0.5;
       }

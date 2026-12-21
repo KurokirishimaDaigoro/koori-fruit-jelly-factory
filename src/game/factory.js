@@ -18,11 +18,12 @@ export function mkBody(g, t, frozen, frac, x, y) {
   };
 }
 
-export function factoryFull(g) {
+export function bodiesFull(g) { // 工場の中のフルーツが多すぎる
   let n = g.spawnQ.length;
   for (const b of g.bodies) if (!b.ice) n++;
-  return n > CFG.factory.maxBodies + (g.S.cap - CFG.tank.cap) * 2 || tankFlavorVol(g) >= g.S.cap - 0.5;
+  return n > CFG.factory.maxBodies + (g.S.cap - CFG.tank.cap) * 2;
 }
+export function factoryFull(g) { return bodiesFull(g) || tankFlavorVol(g) >= g.S.cap - 0.5; }
 
 function splitBody(g, b, n, born, nx, ny, kick) {
   const nf = b.frac / n, out = [];

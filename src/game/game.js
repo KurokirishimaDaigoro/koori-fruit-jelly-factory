@@ -153,6 +153,7 @@ export class Game {
   // ---------- 1日の流れ ----------
   endDay() {
     this.state = 'closing'; this.closeT = 0.9;
+    this.tip = null; this.holdArm = -1; this.stockSel = -1; // 「そこまで」で吹き出しと選択中の枠を片づける（元ゲームと同じ）
     this.cleared = this.earned >= this.quota;
     this.emit('dayEnd', { cleared: this.cleared });
   }
@@ -172,6 +173,12 @@ export class Game {
     PZ.freezeRandom(this, Math.min(CFG.puzzle.nextDayFreeze, this.day));
     if (this.fest) for (let i = 0; i < this.custCd.length; i++) this.custCd[i] = Math.min(this.custCd[i], 0.3 + i * 0.4);
   }
+  dayNote() { // 2日目からの開店時のひとこと。強さは一直線の坂にしない：おまつり（山）のあとは、ゆったり（平地）（元ゲームと同じ文）
+    if (this.day < 2 || this.ease > 0) return null;
+    if (this.fest) return 'お客さんがどんどん来る！クリアでボーナス';
+    if (this.day % 3 === 1) return '今日はゆったり営業（ノルマひかえめ）';
+    return 'フルーツのかたさ ×' + FA.hardness(this).toFixed(2);
+  }
   retryDay() { // 救済: パーツとコインはそのまま、ノルマを少しおまけ
     this.ease = Math.min(CFG.retryMax, this.ease + CFG.retryCut);
     this.beginDay();
@@ -181,7 +188,7 @@ export class Game {
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
     this.state = 'play';
-    this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0 });
+    this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0, note: this.dayNote() });
     TU.onDayStart(this);
   }
 
@@ -210,7 +217,7 @@ export class Game {
       this.pickT -= dt;
       if (this.pickT <= 0) {
         this.pickT = this.pickGap();
-        const bg = !FA.factoryFull(this) ? PZ.bestGroup(this) : null;
+        const bg = this.holdArm < 0 && !FA.factoryFull(this) ? PZ.bestGroup(this) : null; // ホールド選択中は待つ（元ゲームと同じ）
         if (bg && bg.frozen) { this.pickHalf = !this.pickHalf; if (!this.pickHalf) PZ.tapCell(this, bg.x, bg.y); }
         else if (bg) { this.pickHalf = false; PZ.tapCell(this, bg.x, bg.y); } else this.pickT = 0.5;
       }
@@ -220,7 +227,7 @@ export class Game {
     const prev = this.time;
     if (this.started || this.day > 1) this.time -= dt; // DAY1は最初の1手まで時計を止める
     if (prev > 10 && this.time <= 10) this.emit('last10', { met: this.earned >= this.quota });
-    if (this.time <= 10 && this.time > 0 && Math.ceil(prev) !== Math.ceil(this.time)) this.emit('tick', { s: Math.ceil(this.time), met: this.earned >= this.quota });
+    if (this.time <= 10 && this.time > 0 && Math.ceil(this.time) < 10 && Math.ceil(prev) !== Math.ceil(this.time)) this.emit('tick', { s: Math.ceil(this.time), met: this.earned >= this.quota });
     if (this.time <= 0) { this.time = 0; this.endDay(); }
   }
 }

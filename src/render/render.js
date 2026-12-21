@@ -70,7 +70,8 @@ export class Renderer {
         case 'full': this.text(180, g.L.fy + 40, '工場がいっぱい！', BERRY, 14); break;
         case 'quota': this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
         case 'last10': this.banner = { s: e.met ? 'のこり10秒' : 'のこり10秒！', t: 1.6, col: e.met ? COIN : BERRY }; break;
-        case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM }; break;
+        case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
+          if (e.note) this.texts.push({ x: 180, y: g.L.fy + g.L.fH * 0.5, s: e.note, col: e.fest ? COIN : STEEL, size: 13, life: 2.6 }); break; // 仮: 開店のひとこと
         case 'dayEnd': this.banner = { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
         case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
         case 'neko': { const n = g.L.neko; if (e.combo >= CFG.neko.minCombo) this.text(n.x - 6 + (Math.random() * 12 - 6), n.y - 34, '♪', e.combo >= 8 ? '#ff9fb3' : COIN, 12); break; }

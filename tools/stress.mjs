@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// 後半要素の耐久チェック（ブラウザ不要）。パーツを盛った状態で後半の日（おまつり・霜・5種・2味の客）を回し、
+// 毎刻みで「壊れていないか」を確かめる:
+//   - 例外が出ない／位置と速度が有限で画面の中
+//   - ゼリーの量が合う: 開店時の在庫 + 今日つくった量 = 今の在庫（受け・コップ・吸い込み中・カップ）+ 売った + 帰った客の分 + 溶けた氷
+//   - 詰み: 客が待っているのに30秒以上1杯も売れない区間（原因の調査用に状態を出す）
+//   node tools/stress.mjs [--seeds 24] [--from 6] [--days 6] [--parts max|random|none]
+import { CFG, PARTS } from '../src/game/config.js';
+import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
+import { makeRng } from '../src/game/rng.js';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : d);
+const SEEDS = +opt('seeds', 24), FROM = +opt('from', 6), DAYS = +opt('days', 6), MODE = opt('parts', 'random');
+
+const stockVol = g => g.stocks.reduce((a, s) => a + (s ? s.vol : 0), 0);
+const cupVol = g => g.cust.reduce((a, c) => a + (c && (c.st === 'in' || c.st === 'wait') ? c.cup.vol + (c.cup.cur ? c.cup.cur.vol : 0) : 0), 0); // 売れた・帰った客のコップは soldVol / lostVol に入っている
+const tankVol = g => g.jelly.reduce((a, j) => a + j.vol, 0);
+const inv = g => tankVol(g) + cupVol(g) + stockVol(g);
+const out = g => g.stats.soldVol + g.stats.lostVol + g.stats.iceMelt;
+const made = g => g.stats.jellyMade.reduce((a, b) => a + b, 0) + g.stats.iceMade;
+const fin = o => Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.vx ?? 0) && Number.isFinite(o.vy ?? 0);
+
+function giveParts(g, rng) {
+  if (MODE === 'none') return 'なし';
+  const got = [];
+  for (const p of PARTS) {
+    const n = MODE === 'max' ? (p.max || 3) : rng.int((p.max || 3) + 1);
+    for (let k = 0; k < n; k++) {
+      if (p.cut) { const i = g.slots.findIndex(s => s == null); g.own[p.id] = (g.own[p.id] || 0) + 1; if (i >= 0) g.slots[i] = p.cut; else g.slots[rng.int(g.slots.length)] = p.cut; }
+      else { g.own[p.id] = (g.own[p.id] || 0) + 1; g.applyPart(p); }
+    }
+    if (n) got.push(p.id + (n > 1 ? '×' + n : ''));
+  }
+  return got.join(' ');
+}
+
+const problems = [], stalls = [];
+let steps = 0, sales = 0;
+for (let s = 1; s <= SEEDS; s++) {
+  const seed = s * 104729, g = new Game(seed), rng = makeRng(seed ^ 0x5bd1e995);
+  g.start();
+  const parts = giveParts(g, rng);
+  g.day = FROM - 1; g.nextDay();
+  let tapT = 0, boostT = 0, cutT = 0, toolT = 0, lastSale = g.time, base = inv(g);
+  const fail = (what, extra) => { problems.push({ seed, day: g.day, t: +g.time.toFixed(2), what, ...extra, parts }); };
+  try {
+    while (g.day < FROM + DAYS) {
+      if (g.state === 'play') {
+        // 上手な人くらいの手: 見本の手、客タップ、手動カット、ホールドとゼリーカップもときどき
+        if ((tapT -= STEP) <= 0) { tapT = rng.range(0.35, 0.7); const b = PZ.bestGroup(g); if (b) g.tapCell(b.x, b.y); }
+        if ((boostT -= STEP) <= 0) { boostT = rng.range(0.4, 1); const i = g.cust.findIndex(c => c && c.st === 'wait' && c.cup.cur); if (i >= 0) g.tapCustomer(i); }
+        if ((cutT -= STEP) <= 0) { cutT = rng.range(0.5, 1.2); const b = g.bodies.find(b => !b.ice && b.frac >= 0.5); if (b) g.cut(b.x - 20, b.y, b.x + 20, b.y, null); }
+        if ((toolT -= STEP) <= 0) {
+          toolT = rng.range(1, 3);
+          const r = rng.next();
+          if (r < 0.3 && g.hold.length) { g.armHold(rng.int(g.hold.length)); g.tapCell(rng.int(g.cols), rng.int(g.rows)); }
+          else if (r < 0.6 && g.stocks.length) { const k = rng.int(g.stocks.length); g.tapStock(k); if (g.stocks[k]) g.tapCustomer(rng.int(g.cust.length)); }
+          else if (r < 0.7) for (let k = 0; k < 4; k++) g.nekoTap();
+          else if (r < 0.75 && g.coins >= g.gachaCost) { const p = g.buyGacha(); if (p) { g.takePart(p); if (g.pending) { if (rng.next() < 0.5) g.placePending(rng.int(g.slots.length)); else g.sellPending(); } } }
+        }
+      }
+      const prevSales = g.stats.sales;
+      g.step(STEP); steps++;
+      if (g.stats.sales > prevSales) { lastSale = g.time; sales++; }
+      if (g.state === 'play') {
+        const d = base + made(g) - inv(g) - out(g);
+        // 吸い込み途中で止まった 0.001 未満の残りは捨てる作り（releaseCur）なので、その誤差は許す
+        if (Math.abs(d) > 0.01) { fail('ゼリーの量が合わない', { diff: +d.toFixed(4) }); base -= d; }
+        for (const b of g.bodies) if (!fin(b) || b.x < -50 || b.x > 410 || b.y > 700) { fail('工場の物体が外へ', { x: b.x, y: b.y }); b.dead = true; break; }
+        for (const j of g.jelly) if (!fin(j) || j.x < g.L.tx0 - 30 || j.x > g.L.tx1 + 30 || j.y > g.L.ty1 + 30) { fail('ゼリーが受けの外へ', { x: +j.x.toFixed(1), y: +j.y.toFixed(1) }); break; }
+        if (g.jelly.length > 600) fail('ゼリーが多すぎる', { n: g.jelly.length });
+        const waiting = g.cust.some(c => c && c.st === 'wait');
+        if (waiting && lastSale - g.time > 30) {
+          const { v, ice } = TK.tankVolBy(g);
+          stalls.push({ seed, day: g.day, t: +g.time.toFixed(0), full: FA.factoryFull(g), tank: v.map(x => +x.toFixed(1)), ice: +ice.toFixed(1), want: g.cust.map(c => c ? c.want.join('+') + ':' + c.cup.vol.toFixed(1) : '-'), move: !!PZ.bestGroup(g), parts });
+          lastSale = g.time;
+        }
+      } else if (g.state === 'result') {
+        if (g.cleared) { g.chooseReward(rng.int(3)); if (g.pending) g.placePending(rng.int(g.slots.length)); }
+        else g.retryDay();
+        base = inv(g); lastSale = g.time; // 新しい日（stats がリセットされる）
+      }
+    }
+  } catch (e) { fail('例外', { err: String(e.stack || e).split('\n').slice(0, 3).join(' | ') }); }
+}
+console.log(`パーツ ${MODE}・DAY${FROM}〜${FROM + DAYS - 1}・${SEEDS}シード: ${steps} 刻み、${sales} 杯`);
+const uniq = new Map(); for (const p of problems) { const k = p.what; if (!uniq.has(k)) uniq.set(k, []); uniq.get(k).push(p); }
+if (!problems.length) console.log('問題なし');
+for (const [k, ps] of uniq) { console.log(`NG ${k}: ${ps.length} 件`); for (const p of ps.slice(0, 3)) console.log('   ', JSON.stringify(p)); }
+console.log(`30秒以上売れない区間: ${stalls.length} 件`);
+for (const s of stalls.slice(0, 6)) console.log('   ', JSON.stringify(s));
+process.exit(problems.length ? 1 : 0);

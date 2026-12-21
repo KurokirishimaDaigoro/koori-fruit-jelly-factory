@@ -66,6 +66,7 @@ export class Audio {
           const k = Math.pow(1.1225, Math.min(e.combo || 0, 5)); this.tone(1320 * k, 1320 * k, 0.09, 0.1, 'triangle', x, 0.35); this.tone(1760 * k, 1760 * k, 0.28, 0.1, 'triangle', x, 0.42);
           break;
         }
+        case 'neko': { const st = [1, 1.125, 1.26, 1.5, 1.68, 2], k = e.combo || 1, f = 1318.5 * st[(k - 1) % 6] * (k > 6 ? 2 : 1); this.tone(f, f, 0.4, 0.045, 'sine', 344); this.tone(f * 2.76, f * 2.76, 0.14, 0.012, 'sine', 344); break; }
         case 'boost': this.tone(660, 990, 0.1, 0.06, 'triangle', x); break;
         case 'holdArm': case 'holdTake': case 'holdSwap': case 'stockSel': this.tone(660, 880, 0.1, 0.08, 'triangle'); this.tone(1320, 1320, 0.14, 0.04, 'sine', undefined, 0.06); break;
         case 'stockFill': for (let i = 0; i < 6; i++) this.tone(rnd(240, 330) + i * 26, rnd(560, 760) + i * 26, 0.075, 0.08, 'sine', undefined, i * 0.065); break;

@@ -124,6 +124,8 @@ cv.addEventListener('pointerdown', e => {
   if (y < L.pH) {
     const cx = Math.floor((x - L.gx) / L.cell), cy = Math.floor((y - L.gy) / L.cell);
     if (cx >= 0 && cy >= 0 && cx < g.cols && cy < g.rows) g.tapCell(cx, cy);
+  } else if (x >= L.neko.hit.x0 && y >= L.neko.hit.y0) { // まねきねこ（客より先に判定）
+    g.nekoTap();
   } else if (y > L.sy) {
     let bi = 0, bd = 1e9; for (let i = 0; i < g.cust.length; i++) { const d = Math.abs(x - L.seatX(i)); if (d < bd) { bd = d; bi = i; } }
     if (bd < 360 * L.seatSp * 0.55) g.tapCustomer(bi);

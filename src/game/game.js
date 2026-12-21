@@ -15,7 +15,7 @@ export function quotaFor(day, ease = 0) {
   return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
 }
 
-const newStats = () => ({ holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
+const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
 
 export class Game {
   constructor(seed = (Math.random() * 2 ** 31) | 0) {
@@ -45,6 +45,7 @@ export class Game {
       bladeAng: 0, beltPhase: 0, bladeHit: 0, stop: 0, lock: 0,
       frostT: CFG.frost[0], combo: 0, lastSale: -99, cups: 0, dayCups: 0, ease: 0, fest: false,
       started: false, idleT: 0, hint: null, hintT: 0, pickT: CFG.puzzle.pickGap, pickHalf: false, closeT: 0,
+      neko: { combo: 0, last: -9, gap: 0, wave: 0, boost: 0 },
       stats: newStats(), history: [],
     });
     this.relayout();
@@ -67,6 +68,18 @@ export class Game {
   rankName() { return CFG.ranks[this.rankIndex()][1]; }
   rankNext() { const nx = CFG.ranks[this.rankIndex() + 1]; return nx ? nx[0] - this.cups : 0; }
   cut(x1, y1, x2, y2, swipe) { return this.canAct() ? FA.playerCut(this, x1, y1, x2, y2, swipe) : 0; }
+  // まねきねこ: 一定のリズムでタップしつづけると来客が速くなる（元ゲーム「改」と同じ）
+  nekoTap() {
+    if (!this.canAct()) return false;
+    const N = CFG.neko, nk = this.neko, gap = this.t - nk.last;
+    if (gap > N.gapMin && gap < N.gapMax) nk.combo = (nk.gap > 0 && Math.abs(gap - nk.gap) <= nk.gap * N.tol) ? nk.combo + 1 : 1;
+    else nk.combo = 1;
+    nk.gap = gap; nk.last = this.t; nk.wave = 1;
+    if (nk.combo >= N.minCombo) nk.boost = Math.min(N.max, nk.boost + N.step);
+    this.stats.nekoTaps++;
+    this.emit('neko', { combo: nk.combo, boost: nk.boost });
+    return true;
+  }
   tapCustomer(i) { if (!this.canAct()) return false; return this.stockSel >= 0 ? TK.giveStock(this, this.stockSel, i) : TK.boostCust(this, i); }
 
   start() { this.state = 'play'; this.emit('dayStart', { day: this.day, fest: this.fest }); }
@@ -182,6 +195,10 @@ export class Game {
     if (this.lock > 0) this.lock -= dt;
     if (FA.factoryFull(this)) this.stats.fullT += dt;
 
+    { // まねきねこ: リズムが途切れると少しずつ戻る
+      const N = CFG.neko, nk = this.neko; nk.wave = Math.max(0, nk.wave - dt * 3.2);
+      if (this.t - nk.last > N.lapse) { nk.combo = 0; nk.boost = Math.max(0, nk.boost - dt * N.decay); }
+    }
     this.idleT += dt; this.hintT -= dt;
     if (this.hintT <= 0) { this.hint = PZ.bestGroup(this); this.hintT = 0.3; }
     if (this.S.pick > 0) {

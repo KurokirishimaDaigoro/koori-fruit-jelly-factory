@@ -40,5 +40,7 @@ export function computeLayout(G) {
   L.seatSp = Math.min(0.32, 0.95 / n);
   L.seatX = i => W * (0.5 + (i - (n - 1) / 2) * L.seatSp);
   L.nozzle = i => ({ x: L.seatX(i), y: L.ty1 });
+  // まねきねこ（お店の右下すみ）。タップ判定もこの範囲
+  L.neko = { x: W - 16, y: H - 22, hit: { x0: W - 32, y0: H - 46, x1: W, y1: H } };
   return L;
 }

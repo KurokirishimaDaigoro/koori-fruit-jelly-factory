@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // バランス検証ボット。ブラウザなしで src/game を固定刻みで回し、日ごとの売上とノルマを集計する。
-//   node tools/bot.mjs                       # 既定: 3種類の腕前 × 20シード × 12日
+//   node tools/bot.mjs                       # 既定: 5種類の腕前 × 20シード × 12日
+//   node tools/bot.mjs --profile core        # 以前からの3種類（casual/normal/good）だけ
 //   node tools/bot.mjs --days 8 --seeds 50
 //   node tools/bot.mjs --profile normal --verbose
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
 //   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
 //   node tools/bot.mjs --json out.json
+//   node tools/bot.mjs --profile expert --trace 31676 --days 2   # 1シードだけ、5秒ごとのゼリー受けと客を表示（詰まりの調査用）
 import { CFG } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
 
@@ -20,6 +22,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--retries') { opt.retries = +v; i++; }
   else if (a === '--json') { opt.json = v; i++; }
   else if (a === '--set') { opt.sets.push(v); i++; }
+  else if (a === '--trace') { opt.trace = +v; i++; }
   else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
   else if (a === '--verbose' || a === '-v') opt.verbose = true;
 }
@@ -33,9 +36,12 @@ for (const s of opt.sets) { // a.b.c=値
 // 腕前。tap=パズルを1手打つ間隔(秒)、boost=客タップの間隔、cut=手動カットの間隔（0=しない）、miss=おすすめ以外を打つ確率
 const PROFILES = {
 // wait=ゼリー受けが半分以上たまっていて、足りない味が作れないときは手を止める（考えて打つ）
+// beginner と expert は 2026-12-21 に追加（目標難易度＝要判断10 の材料。既存3種の結果は変わらない）
+  beginner: { tap: 2.2, boost: 0, cut: 0, miss: 0.5, gacha: false, wait: false, pick: 'random' }, // 盤面を眺めながらゆっくり。ガチャを買わない、ごほうびは適当
   casual: { tap: 1.6, boost: 0, cut: 0, miss: 0.35, gacha: true, wait: false },
   normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true },
   good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true },
+  expert: { tap: 0.5, boost: 0.6, cut: 0.7, miss: 0.0, gacha: true, wait: true, neko: 0.5 }, // 手が空いたらまねきねこも
 };
 // ごほうびの好み（左ほど優先）
 const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'stock', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint', 'hold'];
@@ -111,7 +117,16 @@ function playDay(g, P, brain) {
       if (P.gacha && g.coins >= g.gachaCost + 10 && g.time > 5) { const p = g.buyGacha(); if (p) take(g, p); }
     }
     g.step(STEP);
+    if (opt.trace && g.state === 'play' && Math.floor(g.time / 5) !== Math.floor((g.time + STEP) / 5)) trace(g);
   }
+}
+const FN = ['苺', '橙', '瓜', '藍', '檸'];
+function trace(g) {
+  const { v } = TK.tankVolBy(g); let ice = 0; for (const j of g.jelly) if (j.ice) ice += j.vol;
+  const tank = v.map((x, t) => x > 0.05 ? FN[t] + x.toFixed(1) : '').filter(Boolean).join(' ') + (ice > 0.05 ? ' 氷' + ice.toFixed(1) : '');
+  const cust = g.cust.map(cu => !cu ? '・' : `${cu.want.map(t => FN[t]).join('')}${cu.st === 'wait' ? '' : cu.st}${cu.cup.vol.toFixed(1)}${cu.cup.cur ? '*' : ''}`).join(' ');
+  const fac = [0, 0, 0, 0, 0]; for (const b of g.bodies) if (!b.ice) fac[b.t] += b.frac; for (const q of g.spawnQ) fac[q.t] += 1;
+  console.log(`D${g.day} t${g.time.toFixed(0).padStart(3)} 売${String(g.earned).padStart(4)}/${g.quota} ${FA.factoryFull(g) ? '満' : '　'} 受[${tank}] 工[${fac.map((x, t) => x > 0.05 ? FN[t] + x.toFixed(1) : '').filter(Boolean).join(' ')}] 客[${cust}]`);
 }
 
 function runSeed(seed, P) {
@@ -125,19 +140,22 @@ function runSeed(seed, P) {
     days.push(h);
     if (g.cleared) {
       const ch = g.choices; let pi = 0, pr = 99;
-      ch.forEach((p, i) => { const r = PREF.indexOf(p.id); const rr = r < 0 ? 50 : r; if (rr < pr) { pr = rr; pi = i; } });
+      if (P.pick === 'random') pi = brain.rng.int(ch.length);
+      else ch.forEach((p, i) => { const r = PREF.indexOf(p.id); const rr = r < 0 ? 50 : r; if (rr < pr) { pr = rr; pi = i; } });
       g.chooseReward(pi); if (g.pending) placeCutter(g);
     } else if (retries < opt.retries) { retries++; g.retryDay(); }
     else break;
   }
-  return { seed, days, reached: g.day, own: g.own };
+  return { seed, days, reached: g.day, retries, own: g.own };
 }
 
 for (const s of opt.pset || []) { const [k, val] = s.split('='); for (const P of Object.values(PROFILES)) P[k] = val === 'true' ? true : val === 'false' ? false : +val; }
-const profs = opt.profile === 'all' ? Object.keys(PROFILES) : [opt.profile];
+const profs = opt.profile === 'all' ? Object.keys(PROFILES) : opt.profile === 'core' ? ['casual', 'normal', 'good'] : opt.profile.split(',');
+const summary = [];
 const out = {};
 for (const name of profs) {
   const P = PROFILES[name], runs = [];
+  if (opt.trace) { runs.push(runSeed(opt.trace, P)); continue; }
   for (let s = 1; s <= opt.seeds; s++) runs.push(runSeed(s * 7919, P));
   out[name] = runs;
   // 日ごとの集計（その日の最初の挑戦）
@@ -154,6 +172,15 @@ for (const name of profs) {
   }
   const reach = runs.map(r => r.reached).sort((a, b) => a - b);
   console.log(`到達日 中央 ${reach[reach.length >> 1]}  最小 ${reach[0]}  最大 ${reach[reach.length - 1]}  (やり直し${opt.retries}回まで)`);
+  // 生き残り: その日を最後までクリアできた割合（やり直し込み）。DAY N をクリア＝ reached > N
+  const surv = []; for (let d = 1; d <= opt.days; d++) surv.push(runs.filter(r => r.reached > d).length / runs.length);
+  const rUsed = runs.map(r => r.retries).sort((a, b) => a - b);
+  summary.push({ name, surv, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
   if (opt.verbose) for (const r of runs.slice(0, 3)) console.log('seed', r.seed, 'parts', JSON.stringify(r.own), r.days.map(d => `D${d.day}:${d.earned}/${d.quota}${d.cleared ? '' : '×'}`).join(' '));
+}
+if (summary.length) { // 腕前ごとの「何日目までクリアできたか」を1表に
+  console.log(`\n=== 生き残り（DAY N をクリアした割合、やり直し${opt.retries}回まで） seeds=${opt.seeds}`);
+  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均');
+  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)}`);
 }
 if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

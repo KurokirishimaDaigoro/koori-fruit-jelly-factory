@@ -1,0 +1,44 @@
+// 論理画面 360×640 上の配置。当たり判定もこの座標で行う（描画側は拡大縮小するだけ）。
+// 上=パズル 0..200 / 中=工場 200..440 / 下=お店 440..640（ゼリー受け＋客の列）
+import { W, H } from './config.js';
+import { clamp } from './rng.js';
+
+export function computeLayout(G) {
+  const L = { W, H };
+  L.pH = 200;
+  L.fy = L.pH; L.fH = 240; L.fBot = L.fy + L.fH;
+  L.sy = L.fBot; L.sH = H - L.sy;
+
+  L.cols = G.cols; L.rows = G.rows;
+  L.cell = Math.floor(Math.min((W - 14) / L.cols, (L.pH - 14) / L.rows));
+  L.gx = (W - L.cell * L.cols) / 2; L.gy = (L.pH - L.cell * L.rows) / 2;
+
+  // 工場（元ゲームと同じ組み方）: ベルトA 左→右 → ベルトB 右→左 → ミキサーの瓶（左）
+  L.R = clamp(W / 25, 11, 16);
+  L.jarL = 10; L.jarR = Math.round(W * 0.58);
+  L.beltAy = L.fy + L.fH * 0.21; L.A0 = 10; L.A1 = W - 62;
+  L.beltBy = L.fy + L.fH * 0.48; L.B0 = L.jarR - 26; L.B1 = W - 8;
+  L.bot = L.fBot - 8;
+  const la = L.A1 - L.A0, lb = L.B1 - L.B0;
+  const nA = G.nA, nB = G.nB;
+  L.slots = [];
+  for (let k = 0; k < nA; k++) L.slots.push({ b: 'A', x: L.A0 + la * (0.3 + 0.56 * k / (nA - 1)), y: L.beltAy });
+  for (let k = 0; k < nB; k++) L.slots.push({ b: 'B', x: L.B0 + lb * (nB === 2 ? 0.56 - 0.32 * k : 0.7 - 0.5 * k / (nB - 1)), y: L.beltBy });
+  L.rects = [
+    { x: L.A0, y: L.beltAy, w: la, h: 8, v: 1 },
+    { x: L.B0, y: L.beltBy, w: lb, h: 8, v: -1 },
+    { x: L.jarR, y: L.beltBy + 3, w: W - L.jarR, h: L.bot - L.beltBy },
+  ];
+  L.bx = (L.jarL + L.jarR) / 2; L.by = L.bot - 15;
+  L.bl = (L.jarR - L.jarL) * 0.34;
+
+  // ゼリー受け: 瓶の底から落ちたゼリーがここに溜まる。底に各席の吸い込み口
+  L.tx0 = 8; L.tx1 = W - 8; L.ty0 = L.sy + 4; L.ty1 = L.sy + 108;
+  // 客の列
+  L.cy = L.ty1 + 8; // 客エリア上端
+  const n = G.seats;
+  L.seatSp = Math.min(0.32, 0.95 / n);
+  L.seatX = i => W * (0.5 + (i - (n - 1) / 2) * L.seatSp);
+  L.nozzle = i => ({ x: L.seatX(i), y: L.ty1 });
+  return L;
+}

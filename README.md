@@ -6,6 +6,38 @@
 
 仕様は [SPEC.md](SPEC.md) を参照。
 
+## 遊ぶ・動かす
+
+ビルド不要。リポジトリをそのまま静的配信すれば遊べる（GitHub Pages 想定）。
+
+```bash
+python3 -m http.server 8080
+```
+
+ブラウザで http://localhost:8080/ を開く。`?seed=123` で盤面を固定、`?autostart` でタイトルを飛ばす、`#debug` でポーズメニューにデバッグボタン。
+
+### バランス検証ボット（ブラウザ不要）
+
+```bash
+node tools/bot.mjs --days 12 --seeds 16
+```
+
+```bash
+node tools/bot.mjs --profile normal --set price.base=7 --set quota.a=60
+```
+
+### プレイ確認のスクリーンショット
+
+```bash
+node tools/shot.mjs shots
+```
+
+## フォルダ
+
+- `src/game/` ルール・数値・物理（数値は `src/game/config.js` に集約）
+- `src/render/` 描画、`src/audio/` 合成音、`src/main.js` 起動・入力・HUD
+- `tools/` ボットとスクリーンショット、`docs/` 申し送り（`HANDOFF.md`）とバランス記録
+
 ## 開発体制
 
 - Opus（Claude Code）: ゲームシステム・バランス・仕様維持

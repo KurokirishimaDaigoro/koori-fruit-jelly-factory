@@ -39,7 +39,7 @@
 | `sale` | i, x, price, tier(氷 -1/0/1/2), combo, mix[], ice | 販売成立 |
 | `boost` | i, x | 客タップの吸引ブースト |
 | `custIn` / `leave` | i, x | 来店／待ちきれず帰る |
-| `full` / `fail` | — | 工場がいっぱい／マッチ不成立 |
+| `full` / `fail` | — | 工場がいっぱいでタップを止めた／マッチ不成立。満杯でも、客が欲しいのに足りない味は作れる（`PZ.canMake(g, t)` が true の味。`g.hint` も満杯のときはその味だけ） |
 | `quota` / `last10` / `tick` / `dayStart` / `dayEnd` | met, s, day, fest, retry, note, cleared | 進行。`tick` は残り9〜1秒（10秒は `last10` が鳴る）。`dayStart.note` は2日目からの開店のひとこと（おまつり／ゆったり営業／かたさ、リトライ時は null） |
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
@@ -62,7 +62,8 @@
 4. 音: `jellyLand`（ぷるん）と `suckStart`（ちゅるっ）は仮の合成。元ゲームの ASMR 方針（ペンタトニック・定位・ダッキング）で詰める。
 5. 描画性能（スマホ60fps）。工場とゼリー受けの衝突判定は今 O(n²)（src/game 側、必要なら Opus が空間ハッシュ化する）。
 6. tests/: `tools/bot.mjs` を短く回すスモークテスト、ブラウザでエラーなく1日回るテスト（`tools/walk.mjs` が実クリックで複数日を回すので土台にできる）。
-7. 仮版で抜けている元ゲームの演出: 残り10秒で未達のときのサイレン（`dayEnd` で止める）、クリア時の拍手と紙吹雪（`dayEnd.cleared`）、コイン不足でガチャを押したときのボタンのゆれ（今は `fail` の音だけ）。
+7. 満杯のときの盤面: 今は止められた手に「工場がいっぱい！」が出るだけ。`PZ.canMake(g, t)` が false の味を少し暗くする等で「欲しい味なら作れる」が見えるとよい。
+8. 仮版で抜けている元ゲームの演出: 残り10秒で未達のときのサイレン（`dayEnd` で止める）、クリア時の拍手と紙吹雪（`dayEnd.cleared`）、コイン不足でガチャを押したときのボタンのゆれ（今は `fail` の音だけ）。
 
 ## 仮UIの場所（Codex が作り直すときの入口）
 

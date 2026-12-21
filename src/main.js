@@ -11,6 +11,7 @@ const load = k => { try { return localStorage.getItem(k); } catch (e) { return n
 
 const params = new URLSearchParams(location.search);
 const seed = params.has('seed') ? +params.get('seed') : undefined;
+const SPEED = Math.max(1, Math.min(16, +params.get('speed') || 1)); // 確認用の早送り（?speed=4）。固定刻みの回数を増やすだけなので結果は同じ
 let tutDone = load('kfj_tut') === '1' || params.has('notut');
 const newGame = () => new Game(seed, { tutorial: !tutDone, tips: true });
 let g = newGame();
@@ -152,10 +153,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && g.s
 let last = 0, acc = 0, hudT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
-  if (!modalOpen) { acc += dt; let n = 0; while (acc >= STEP && n < 4) { g.step(STEP); acc -= STEP; n++; } if (n === 4) acc = 0; }
+  if (!modalOpen) { acc += dt * SPEED; let n = 0; const max = 4 * SPEED; while (acc >= STEP && n < max) { g.step(STEP); acc -= STEP; n++; } if (n === max) acc = 0; }
   const evs = g.drainEvents(); R.onEvents(g, evs); A.onEvents(evs);
   if (!tutDone && evs.some(e => e.type === 'tutDone')) { tutDone = true; save('kfj_tut', '1'); }
-  R.update(dt); R.draw(g);
+  R.update(dt * SPEED); R.draw(g);
   // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない
   if (g.state !== 'result') resultShown = false;
   else if (!resultShown && !modalOpen && !g.pending) { resultShown = true; showResult(); }

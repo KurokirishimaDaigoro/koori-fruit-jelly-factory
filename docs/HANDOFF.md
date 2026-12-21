@@ -1,6 +1,6 @@
 # 申し送りメモ（Opus → Codex）
 
-最終更新: 2026-12-21 Opus（レビュー修正・ホールド枠・ゼリーカップ・店ランク）
+最終更新: 2026-12-21 Opus（まねきねこ・チュートリアルの吹き出し）
 
 ## ファイル所有
 
@@ -43,6 +43,8 @@
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
 | `stockFill` / `stockSel` / `stockShort` | k, t, ice | ゼリーカップ（渡したときは `sale`） |
+| `neko` | combo, boost | まねきねこをタップした（combo≥3 で♪、音は元の sfxNeko） |
+| `tip` / `tutDone` | key | ワンショットの吹き出しが出た／チュートリアル完了（main.js が保存） |
 
 ## ゼリーの状態（描画用に読めるもの）
 
@@ -62,5 +64,6 @@
 
 ## まだ無いもの（Opus 側の予定）
 
-- まねきねこ、チュートリアルの吹き出し
+- まねきねこ: `g.neko = { combo, boost(0〜0.35), wave(手をふる 1→0) }`、位置とタップ範囲は `g.L.neko`。絵は仮（render の drawNeko）
+- チュートリアル: `g.tip = { s, y, t }` を読むだけで吹き出しを描ける（仮の吹き出しは render の drawFx）。`g.tut` 0〜3
 - ホールド枠・ゼリーカップは HUD 下の DOM ボタン列（`#toolRow`）で仮置き。見た目は Codex 側で自由に（`g.hold` `g.holdArm` `g.stocks` `g.stockSel` を読む／`g.armHold(i)` `g.tapStock(k)` を呼ぶ）

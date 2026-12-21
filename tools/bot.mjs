@@ -5,6 +5,7 @@
 //   node tools/bot.mjs --profile normal --verbose
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
+//   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
 //   node tools/bot.mjs --json out.json
 import { CFG } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
@@ -53,7 +54,7 @@ function randomGroup(g) {
 }
 
 function playDay(g, P, brain) {
-  let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2;
+  let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false;
   while (g.state === 'play' || g.state === 'closing') {
     if (g.state === 'play') {
       tapT -= STEP;
@@ -71,8 +72,11 @@ function playDay(g, P, brain) {
             }
           }
           if (mv) g.tapCell(mv[0], mv[1]);
-        }
+          idle = !mv;
+        } else idle = true;
       }
+      // まねきねこ: 打つ手がない（いっぱい・作るものがない）あいだだけ、0.5秒の一定リズムでたたく（乱数は使わない）
+      if (P.neko && idle) { nekoT -= STEP; if (nekoT <= 0) { nekoT = P.neko; g.nekoTap(); } }
       if (P.boost) {
         boostT -= STEP;
         if (boostT <= 0) {

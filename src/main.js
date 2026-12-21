@@ -11,7 +11,9 @@ const load = k => { try { return localStorage.getItem(k); } catch (e) { return n
 
 const params = new URLSearchParams(location.search);
 const seed = params.has('seed') ? +params.get('seed') : undefined;
-let g = new Game(seed);
+let tutDone = load('kfj_tut') === '1' || params.has('notut');
+const newGame = () => new Game(seed, { tutorial: !tutDone, tips: true });
+let g = newGame();
 const R = new Renderer($('cv'));
 const A = new Audio();
 A.muted = load('kfj_mute') === '1';
@@ -66,7 +68,7 @@ function showResult() {
       <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
       <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
     $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
-    $('mRe').onclick = () => { closeModal(); g = new Game(); g.start(); };
+    $('mRe').onclick = () => { closeModal(); g = newGame(); g.start(); };
   }
 }
 function showGacha(p) {
@@ -124,6 +126,8 @@ cv.addEventListener('pointerdown', e => {
   if (y < L.pH) {
     const cx = Math.floor((x - L.gx) / L.cell), cy = Math.floor((y - L.gy) / L.cell);
     if (cx >= 0 && cy >= 0 && cx < g.cols && cy < g.rows) g.tapCell(cx, cy);
+  } else if (x >= L.neko.hit.x0 && y >= L.neko.hit.y0) { // まねきねこ（客より先に判定）
+    g.nekoTap();
   } else if (y > L.sy) {
     let bi = 0, bd = 1e9; for (let i = 0; i < g.cust.length; i++) { const d = Math.abs(x - L.seatX(i)); if (d < bd) { bd = d; bi = i; } }
     if (bd < 360 * L.seatSp * 0.55) g.tapCustomer(bi);
@@ -150,6 +154,7 @@ function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (!modalOpen) { acc += dt; let n = 0; while (acc >= STEP && n < 4) { g.step(STEP); acc -= STEP; n++; } if (n === 4) acc = 0; }
   const evs = g.drainEvents(); R.onEvents(g, evs); A.onEvents(evs);
+  if (!tutDone && evs.some(e => e.type === 'tutDone')) { tutDone = true; save('kfj_tut', '1'); }
   R.update(dt); R.draw(g);
   // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない
   if (g.state !== 'result') resultShown = false;

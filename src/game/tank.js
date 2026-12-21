@@ -134,7 +134,7 @@ export function stepCustomers(g, dt) {
   for (let i = 0; i < g.cust.length; i++) {
     const cu = g.cust[i];
     if (!cu) {
-      g.custCd[i] -= dt;
+      g.custCd[i] -= dt * (1 + g.neko.boost); // まねきねこで来客が速くなる
       if (g.custCd[i] <= 0 && g.state === 'play') { g.cust[i] = newCust(g); g.emit('custIn', { i, x: g.L.seatX(i) }); }
       continue;
     }

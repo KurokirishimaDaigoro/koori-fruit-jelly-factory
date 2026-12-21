@@ -73,6 +73,7 @@ export class Renderer {
         case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM }; break;
         case 'dayEnd': this.banner = { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
         case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
+        case 'neko': { const n = g.L.neko; if (e.combo >= CFG.neko.minCombo) this.text(n.x - 6 + (Math.random() * 12 - 6), n.y - 34, '♪', e.combo >= 8 ? '#ff9fb3' : COIN, 12); break; }
         case 'melt': this.burst(e.x, e.y, '#e4f5ff', 4, 50, 'spark'); break;
         case 'holdTake': this.burst(e.x, e.y, e.frozen ? '#dff3ff' : F.color, 6, 80, e.frozen ? 'shard' : 'drop'); this.text(e.x, e.y, 'ホールド', MINT, 13); break;
         case 'holdSwap': this.burst(e.x, e.y, MINT, 6, 70, 'spark'); break;
@@ -265,6 +266,18 @@ export class Renderer {
       c.fillStyle = '#31505f'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
       if (cu) this.drawCust(g, cu, i, x);
     }
+    this.drawNeko(g);
+  }
+  // まねきねこ（仮）。タップで手をふる。来客ブースト中は小さなゲージ
+  drawNeko(g) {
+    const c = this.c, n = g.L.neko, nk = g.neko, x = n.x, y = n.y;
+    c.fillStyle = '#fff3d9'; ell(c, x, y + 6, 11, 10); c.fill(); ell(c, x, y - 7, 10, 9); c.fill();
+    c.beginPath(); c.moveTo(x - 9, y - 11); c.lineTo(x - 6, y - 19); c.lineTo(x - 2, y - 14); c.moveTo(x + 9, y - 11); c.lineTo(x + 6, y - 19); c.lineTo(x + 2, y - 14); c.fill();
+    c.fillStyle = INK; ell(c, x - 4, y - 7, 1.4, 1.4); c.fill(); ell(c, x + 4, y - 7, 1.4, 1.4); c.fill();
+    c.fillStyle = BERRY; ell(c, x, y + 3, 3, 3); c.fill();
+    const a = -0.4 - Math.sin(nk.wave * Math.PI) * 0.9; // 上げた手
+    c.save(); c.translate(x - 9, y - 1); c.rotate(a); c.fillStyle = '#fff3d9'; rr(c, -3, -11, 6, 12, 3); c.fill(); c.restore();
+    if (nk.boost > 0.005) { c.fillStyle = 'rgba(14,29,39,.7)'; rr(c, x - 12, y + 17, 24, 3, 1.5); c.fill(); c.fillStyle = COIN; rr(c, x - 12, y + 17, 24 * nk.boost / CFG.neko.max, 3, 1.5); c.fill(); }
   }
   drawCust(g, cu, i, x) {
     const c = this.c, L = g.L, P = CFG.cup;
@@ -343,6 +356,14 @@ export class Renderer {
     for (const t of this.texts) {
       c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(14,29,39,.9)';
       c.strokeText(t.s, t.x, t.y); c.fillStyle = t.col; c.fillText(t.s, t.x, t.y);
+    }
+    if (g.tip) { // チュートリアルの吹き出し（仮）
+      const tp = g.tip, ls = tp.s.split('\n'); c.font = `900 13px ${FONT}`;
+      let w = 0; for (const l of ls) w = Math.max(w, c.measureText(l).width); w += 26;
+      const h = ls.length * 18 + 10, x = clamp(180 - w / 2, 4, 356 - w), y = tp.y - h / 2 + (this.reduce ? 0 : Math.sin(this.t * 4) * 2);
+      c.globalAlpha = clamp(tp.t * 5, 0, 1); rr(c, x, y, w, h, 14); c.fillStyle = CREAM; c.fill(); c.strokeStyle = 'rgba(14,29,39,.9)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#23323b'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 14 + i * 18));
+      c.globalAlpha = 1;
     }
     if (this.banner) {
       const b = this.banner; c.globalAlpha = clamp(b.t, 0, 1); c.font = `400 26px ${DFONT}`; c.lineWidth = 7; c.strokeStyle = 'rgba(14,29,39,.92)';

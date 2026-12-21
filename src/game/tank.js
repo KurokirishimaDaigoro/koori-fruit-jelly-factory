@@ -73,7 +73,7 @@ function sell(g, i) {
   cu.st = 'serve'; cu.t = 0;
   g.stats.sales++; g.stats.soldVol += cu.cup.vol;
   g.emit('sale', { i, x: g.L.seatX(i), price: q.price, tier: q.tier, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
-  if (!wasMet && g.earned >= g.quota) g.emit('quota');
+  if (!wasMet && g.earned >= g.quota) { g.stats.metAt = g.time; g.emit('quota'); }
 }
 
 function releaseCur(g, cu, i) {

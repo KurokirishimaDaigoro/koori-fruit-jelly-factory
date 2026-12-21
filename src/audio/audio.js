@@ -67,6 +67,8 @@ export class Audio {
           break;
         }
         case 'boost': this.tone(660, 990, 0.1, 0.06, 'triangle', x); break;
+        case 'holdArm': case 'holdTake': case 'holdSwap': case 'stockSel': this.tone(660, 880, 0.1, 0.08, 'triangle'); this.tone(1320, 1320, 0.14, 0.04, 'sine', undefined, 0.06); break;
+        case 'stockFill': for (let i = 0; i < 6; i++) this.tone(rnd(240, 330) + i * 26, rnd(560, 760) + i * 26, 0.075, 0.08, 'sine', undefined, i * 0.065); break;
         case 'leave': this.tone(420, 260, 0.25, 0.07, 'triangle', x); break;
         case 'fail': case 'full': this.tone(180, 120, 0.12, 0.1, 'triangle'); break;
         case 'quota': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.25, 0.08, 'triangle', undefined, i * 0.07)); break;

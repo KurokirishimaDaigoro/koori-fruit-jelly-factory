@@ -74,6 +74,10 @@ export class Renderer {
         case 'dayEnd': this.banner = { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
         case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
         case 'melt': this.burst(e.x, e.y, '#e4f5ff', 4, 50, 'spark'); break;
+        case 'holdTake': this.burst(e.x, e.y, e.frozen ? '#dff3ff' : F.color, 6, 80, e.frozen ? 'shard' : 'drop'); this.text(e.x, e.y, 'ホールド', MINT, 13); break;
+        case 'holdSwap': this.burst(e.x, e.y, MINT, 6, 70, 'spark'); break;
+        case 'stockFill': this.text(180, g.L.ty0 + 16, F.name + 'をカップに！', MINT, 13); break;
+        case 'stockShort': this.text(180, g.L.ty0 + 16, 'ゼリーがたりない', STEEL, 12); break;
       }
     }
   }
@@ -270,6 +274,10 @@ export class Renderer {
     else if (cu.st === 'leave') { dy = cu.t / C.leaveT * 30; al = 1 - cu.t / C.leaveT; }
     c.save(); c.globalAlpha = clamp(al, 0, 1);
     const by = L.cy + 18 + dy;
+    // ゼリーカップを選んでいるとき、渡せる客を光らせる
+    if (g.stockSel >= 0 && g.stocks[g.stockSel] && cu.st === 'wait' && cu.want.includes(g.stocks[g.stockSel].t)) {
+      c.strokeStyle = `rgba(126,224,195,${0.5 + 0.4 * Math.sin(this.t * 8)})`; c.lineWidth = 2.5; rr(c, x - 24, by - 12, 58, 78, 12); c.stroke();
+    }
     // ストロー
     const sucking = cu.st === 'wait' && cu.cup.cur;
     c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(255,243,217,.75)'; c.lineWidth = cu.boost > 0 ? 4 : 3;

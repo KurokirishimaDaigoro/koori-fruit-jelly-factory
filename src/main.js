@@ -1,5 +1,5 @@
 // 起動・入力・HUD・モーダル・ループ。ゲームの中身は src/game、見た目は src/render、音は src/audio。
-import { CFG, CATN } from './game/config.js';
+import { CFG, CATN, FRUITS } from './game/config.js';
 import { Game, STEP } from './game/game.js';
 import { hardness } from './game/factory.js';
 import { Renderer } from './render/render.js';
@@ -41,7 +41,7 @@ function showTitle() {
 }
 function showMenu() {
   const dbg = location.hash === '#debug' ? `<p><button class="ghost" data-d="coin" type="button">+200コイン</button><button class="ghost" data-d="time" type="button">のこり11秒</button><button class="ghost" data-d="quota" type="button">ノルマ達成</button></p>` : '';
-  openModal(`<h2>ひとやすみ</h2><p>DAY ${g.day}・これまでに <b>${g.cups}杯</b> 販売</p>
+  openModal(`<h2>ひとやすみ</h2><p>DAY ${g.day}・これまでに <b>${g.cups}杯</b> 販売</p>${rankHTML()}
     <button class="ghost" id="oSnd" type="button"></button><button class="ghost" id="oShk" type="button"></button>${dbg}
     <details><summary>あそびかた</summary>${HOW}</details>
     <button class="big" id="mGo" type="button">つづける</button>`);
@@ -52,15 +52,16 @@ function showMenu() {
   $('mCard').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = b.dataset.d; if (d === 'coin') g.coins += 200; else if (d === 'time') g.time = Math.min(g.time, 11); else g.earned = Math.max(g.earned, g.quota); hud(); });
   $('mGo').onclick = () => closeModal();
 }
+const rankHTML = () => `<p class="rank">${g.rankName()}</p>` + (g.rankNext() ? `<p class="stat">次のランクまで あと ${g.rankNext()} 杯</p>` : '');
 function showResult() {
   if (g.cleared && !g.choices) return; // ごほうびは選択ずみ（カッターの置き場所を選んでいる途中など）
   if (g.cleared) {
-    openModal(`<h2>DAY ${g.day} クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>
+    openModal(`<h2>DAY ${g.day} クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>${rankHTML()}
       <p>ごほうびのパーツを1つ選べます</p><div class="parts">${g.choices.map((p, i) => partHTML(p, 'button', i)).join('')}</div>`);
     $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
-    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>
+    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>${rankHTML()}
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
       <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
       <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
@@ -78,8 +79,25 @@ function placeBar() {
   if (g.pending) $('placeTxt').textContent = '「' + g.pending.name + '」を置くカッター位置をタップ（置きかえもOK）';
 }
 
+// ---------- ホールド枠・ゼリーカップ ----------
+let toolHTML = '';
+function renderTools() {
+  let h = '';
+  if (g.hold.length) h += '<span>ホールド</span>' + g.hold.map((b, i) => { const a = g.holdArm === i;
+    return `<button type="button" class="tool${b ? ' full' : ''}${a ? ' arm' : ''}" data-k="h" data-i="${i}">${a ? (b ? '入れかえるピースをタップ' : '抜き取るピースをタップ') : b ? `<i style="background:${FRUITS[b.t].color}"></i>${FRUITS[b.t].name}${b.frozen ? ' 氷' : ''}` : '空き'}</button>`; }).join('');
+  if (g.stocks.length) h += '<span>カップ</span>' + g.stocks.map((b, i) => { const a = g.stockSel === i;
+    return `<button type="button" class="tool${b ? ' full' : ''}${a ? ' arm' : ''}" data-k="s" data-i="${i}">${a ? 'お客さんをタップ' : b ? `<i style="background:rgb(${FRUITS[b.t].jelly})"></i>${FRUITS[b.t].name}${b.ice > 0 ? ' 氷' : ''}` : '空カップ'}</button>`; }).join('');
+  if (h !== toolHTML) { toolHTML = h; $('toolRow').innerHTML = h; $('toolRow').hidden = !h; }
+}
+$('toolRow').addEventListener('click', e => {
+  const b = e.target.closest('button.tool'); if (!b || modalOpen) return; A.init();
+  if (b.dataset.k === 'h') g.armHold(+b.dataset.i); else g.tapStock(+b.dataset.i);
+  renderTools();
+});
+
 // ---------- HUD ----------
 function hud() {
+  renderTools();
   $('hDay').textContent = g.day; $('hCoin').textContent = g.coins;
   const can = g.coins >= g.gachaCost, gb = $('bGacha');
   gb.classList.toggle('can', can && g.state === 'play' && !modalOpen);

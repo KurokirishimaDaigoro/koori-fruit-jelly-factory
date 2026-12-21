@@ -59,3 +59,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .how { text-align: left; padding-left: 0; list-style: none; font-weight: 500; line-height: 1.6; }
 .how li { display: flex; gap: 8px; margin: 8px 0; }
 .how i { font-style: normal; font-family: var(--f-display); color: var(--coin); }
+
+/* ホールド枠・ゼリーカップ（持っているときだけ出る） */
+.tools { flex-wrap: wrap; gap: 6px; font-size: 11px; }
+.tools > span { color: var(--steel); }
+.tool { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--steel); }
+.tool.full { color: var(--cream); }
+.tool.arm { border-color: var(--mint); color: var(--mint); box-shadow: 0 0 0 2px rgba(126,224,195,.25); }
+.tool i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.rank { font-family: var(--f-display); color: var(--coin); }

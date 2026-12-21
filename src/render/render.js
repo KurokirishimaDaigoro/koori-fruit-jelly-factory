@@ -1,0 +1,348 @@
+// 描画（初版・Opus作の仮実装。Codex に引き継ぎ予定 → docs/HANDOFF.md）
+// ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
+import { FRUITS, CFG } from '../game/config.js';
+import { clamp } from '../game/rng.js';
+
+const INK = '#0e1d27', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
+const FONT = '"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+const DFONT = '"Mochiy Pop One","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+const rgb = (a, al = 1) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+const SKIN = ['#f6cfa8', '#e9b88a', '#c98f62', '#fbdcc0'], HAIR = ['#2b2230', '#5a3a22', '#8a5a2b', '#c9a24a', '#33415c'];
+
+export class Renderer {
+  constructor(canvas) {
+    this.cv = canvas; this.c = canvas.getContext('2d');
+    this.fx = []; this.texts = []; this.shake = 0; this.banner = null; this.t = 0;
+    this.reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    this.optShake = true;
+    this.resize();
+  }
+  resize() {
+    const r = this.cv.parentElement.getBoundingClientRect();
+    this.dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    this.cw = Math.max(200, r.width); this.ch = Math.max(300, r.height);
+    this.cv.width = Math.round(this.cw * this.dpr); this.cv.height = Math.round(this.ch * this.dpr);
+    this.cv.style.width = this.cw + 'px'; this.cv.style.height = this.ch + 'px';
+    this.scale = Math.min(this.cw / 360, this.ch / 640);
+    this.ox = (this.cw - 360 * this.scale) / 2; this.oy = 0; // 上に寄せる（余りは下）
+  }
+  // 画面座標 → 論理座標
+  toLogical(cx, cy) { const r = this.cv.getBoundingClientRect(); return { x: (cx - r.left - this.ox) / this.scale, y: (cy - r.top - this.oy) / this.scale }; }
+
+  // ---------- 出来事 → 演出 ----------
+  onEvents(g, evs) {
+    for (const e of evs) {
+      const F = FRUITS[e.t];
+      switch (e.type) {
+        case 'match':
+          for (const c of e.cells) this.burst(c.x, c.y, F.color, 5, 110, 'drop');
+          this.fx.push({ type: 'ring', x: e.x, y: e.y, life: 0.35, max: 0.35, col: F.color, s: g.L.cell });
+          if (e.big) { this.text(e.x, e.y, e.n + 'こ まとめ消し！', CREAM, 15); if (e.thawAll) this.text(e.x, e.y + 20, 'ぜんぶ解凍！', '#bfeaff', 13); this.kick(1.8); }
+          else this.kick(0.9);
+          break;
+        case 'thaw': this.burst(e.x, e.y, '#e8f7ff', 9, 120, 'shard'); break;
+        case 'frozenDrop': this.burst(e.x, e.y, '#dff3ff', 8, 90, 'shard'); break;
+        case 'frost': this.burst(e.x, e.y, '#dff3ff', 4, 50, 'spark'); break;
+        case 'slice':
+          if (e.frozen) { this.burst(e.x, e.y, '#e4f5ff', 12, 170, 'shard'); this.burst(e.x, e.y - 4, '#fff', 6, 70, 'spark'); }
+          else { this.burst(e.x, e.y, rgb(F.jelly), 12, 150, 'drop'); }
+          this.fx.push({ type: 'hit', x: e.x, y: e.y, s: e.r * 1.2, a: 0.4, life: 0.12, max: 0.12, col: e.frozen ? '#bfeaff' : rgb(F.jelly) });
+          this.kick(e.frozen ? 2.2 : 1.4);
+          break;
+        case 'thump': this.burst(e.x, e.y, e.frozen ? '#e4f5ff' : F.color, 2, 90, 'drop'); break;
+        case 'clink': this.burst(e.x, e.y, '#fff', 3, 60, 'spark'); break;
+        case 'jelly': case 'iceJelly':
+          this.burst(e.x, e.y, e.type === 'jelly' ? rgb(F.jelly) : '#d8f3ff', 7, 130, 'drop');
+          this.fx.push({ type: 'ring', x: e.x, y: e.y, life: 0.3, max: 0.3, col: e.type === 'jelly' ? rgb(F.jelly) : '#d8f3ff', s: 30 });
+          this.kick(0.8);
+          break;
+        case 'sale': {
+          const y = g.L.cy + 30;
+          this.text(e.x, y, '+' + e.price, COIN, 19);
+          if (e.combo >= 1) this.text(e.x, y - 40, 'れんぞく ×' + (1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * e.combo)).toFixed(1), MINT, 12);
+          if (e.tier === 2) this.text(e.x, y - 22, '氷ちょうどいい！', '#bfeaff', 12);
+          else if (e.tier === -1) this.text(e.x, y - 22, '氷おおすぎ…', STEEL, 12);
+          this.burst(e.x, y, COIN, 6, 90, 'spark');
+          break;
+        }
+        case 'leave': this.text(e.x, g.L.cy + 30, 'まてない…', STEEL, 12); break;
+        case 'boost': this.fx.push({ type: 'ring', x: e.x, y: g.L.ty1, life: 0.35, max: 0.35, col: MINT, s: 40 }); break;
+        case 'full': this.text(180, g.L.fy + 40, '工場がいっぱい！', BERRY, 14); break;
+        case 'quota': this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
+        case 'last10': this.banner = { s: e.met ? 'のこり10秒' : 'のこり10秒！', t: 1.6, col: e.met ? COIN : BERRY }; break;
+        case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM }; break;
+        case 'dayEnd': this.banner = { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
+        case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
+        case 'melt': this.burst(e.x, e.y, '#e4f5ff', 4, 50, 'spark'); break;
+      }
+    }
+  }
+  burst(x, y, col, n, sp, type) {
+    if (this.fx.length > 320) return;
+    for (let i = 0; i < n; i++) { const l = 0.3 + Math.random() * 0.45; this.fx.push({ type, x, y, vx: (Math.random() * 2 - 1) * sp, vy: (Math.random() * 2 - 1.3) * sp * 0.8, life: l, max: l, col, s: 1.5 + Math.random() * 2, a: Math.random() * 6.28 }); }
+  }
+  text(x, y, s, col, size) { this.texts.push({ x: clamp(x, 40, 320), y, s, col, size, life: 1.1 }); }
+  kick(a) { if (this.reduce || !this.optShake) return; if (a > this.shake) this.shake = a; }
+  update(dt) {
+    this.t += dt;
+    for (const p of this.fx) {
+      p.life -= dt;
+      if (p.type === 'drop' || p.type === 'shard') { p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt * 8; }
+      else if (p.type === 'spark') { p.x += p.vx * dt * 0.4; p.y += p.vy * dt * 0.4; }
+    }
+    this.fx = this.fx.filter(p => p.life > 0);
+    for (const t of this.texts) { t.life -= dt; t.y -= 26 * dt; } this.texts = this.texts.filter(t => t.life > 0);
+    if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
+    this.shake = Math.max(0, this.shake - dt * 14);
+  }
+
+  // ---------- 描画 ----------
+  draw(g) {
+    const c = this.c;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.fillStyle = INK; c.fillRect(0, 0, this.cw, this.ch);
+    const s = this.scale * this.dpr;
+    let sx = 0, sy = 0;
+    if (this.shake > 0) { const ph = this.t * 70; sy = Math.sin(ph) * this.shake; if (this.shake >= 1.6) sx = Math.cos(ph * 1.3) * this.shake * 0.7; }
+    c.setTransform(s, 0, 0, s, (this.ox + sx * this.scale) * this.dpr, (this.oy + sy * this.scale) * this.dpr);
+    c.save(); c.beginPath(); c.rect(0, 0, 360, 640); c.clip();
+    this.drawFactory(g); this.drawPuzzle(g); this.drawShop(g);
+    this.drawLast10(g);
+    this.drawFx(g);
+    c.restore();
+  }
+
+  drawFruit(t, x, y, r, rot) {
+    const c = this.c, f = FRUITS[t];
+    c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(r, r);
+    if (t === 0) {
+      c.beginPath(); c.moveTo(0, 1); c.bezierCurveTo(-1.3, 0.25, -1.08, -0.86, 0, -0.7); c.bezierCurveTo(1.08, -0.86, 1.3, 0.25, 0, 1); c.fillStyle = f.color; c.fill();
+      c.fillStyle = '#ffe9a8'; for (const [a, b] of [[-0.42, -0.05], [0.05, -0.25], [0.48, 0], [-0.12, 0.32], [0.26, 0.42], [-0.02, 0.68]]) { ell(c, a, b, 0.06, 0.09); c.fill(); }
+      c.fillStyle = '#43a857'; c.beginPath(); c.moveTo(-0.66, -0.68); c.lineTo(-0.3, -0.84); c.lineTo(0, -1.08); c.lineTo(0.3, -0.84); c.lineTo(0.66, -0.68); c.lineTo(0.3, -0.5); c.lineTo(0, -0.62); c.lineTo(-0.3, -0.5); c.closePath(); c.fill();
+    } else if (t === 1) {
+      ell(c, 0, 0, 0.96, 0.96); c.fillStyle = f.color; c.fill();
+      c.fillStyle = '#43a857'; ell(c, 0.22, -0.92, 0.3, 0.13, -0.5); c.fill(); c.fillStyle = '#6b4a2b'; ell(c, 0, -0.9, 0.08, 0.08); c.fill();
+    } else if (t === 2) {
+      ell(c, 0, 0.04, 0.96, 0.94); c.fillStyle = f.color; c.fill(); c.save(); c.clip();
+      c.strokeStyle = 'rgba(240,255,215,.8)'; c.lineWidth = 0.07; ell(c, 0, 0, 0.42, 1.1); c.stroke(); ell(c, 0, 0, 1.2, 0.36); c.stroke(); ell(c, 0, 0, 0.85, 1.2); c.stroke(); c.restore();
+      c.strokeStyle = '#7c9a4c'; c.lineWidth = 0.16; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.88); c.lineTo(0, -1.12); c.moveTo(-0.24, -1.12); c.lineTo(0.24, -1.12); c.stroke();
+    } else if (t === 3) {
+      ell(c, 0, 0, 0.95, 0.95); c.fillStyle = f.color; c.fill();
+      c.fillStyle = '#4a3bbf'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 0.14 : 0.34; c.lineTo(Math.cos(a) * q, -0.45 + Math.sin(a) * q); } c.closePath(); c.fill();
+    } else {
+      ell(c, 0, 0, 1, 0.78); c.fillStyle = f.color; c.fill(); ell(c, -1, 0, 0.16, 0.2); c.fill(); ell(c, 1, 0, 0.16, 0.2); c.fill();
+    }
+    c.fillStyle = 'rgba(255,255,255,.3)'; ell(c, -0.36, -0.3, 0.2, 0.3, 0.5); c.fill();
+    c.restore();
+  }
+  iceShell(s) {
+    const c = this.c;
+    rr(c, -s, -s, 2 * s, 2 * s, s * 0.36); c.fillStyle = 'rgba(190,228,255,.42)'; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.3; c.stroke();
+    c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-s * 0.66, -s * 0.18); c.lineTo(-s * 0.18, -s * 0.66); c.stroke();
+  }
+
+  drawPuzzle(g) {
+    const c = this.c, L = g.L;
+    c.fillStyle = '#132a36'; c.fillRect(0, 0, 360, L.pH);
+    rr(c, L.gx - 5, L.gy - 5, L.cell * g.cols + 10, L.cell * g.rows + 10, 12); c.fillStyle = '#0f222c'; c.fill();
+    const hint = g.hint && g.idleT >= g.hintDelay() && g.state === 'play' ? g.hint : null;
+    const hs = new Set(hint ? hint.g.map(([a, b]) => a + ',' + b) : []);
+    for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
+      const p = g.grid[x][y]; if (!p) continue;
+      const cx = L.gx + x * L.cell + L.cell / 2 + (p.shake > 0 ? Math.sin(this.t * 60) * 3 * p.shake : 0), cy = L.gy + y * L.cell + L.cell / 2 + p.off;
+      const k = 1 + p.pop * 0.18;
+      if (hs.has(x + ',' + y)) {
+        const a = 0.55 + 0.35 * Math.sin(this.t * 6);
+        rr(c, cx - L.cell / 2 + 2, cy - L.cell / 2 + 2, L.cell - 4, L.cell - 4, 9);
+        c.strokeStyle = hint.frozen ? `rgba(160,220,255,${a})` : `rgba(255,207,63,${a})`; c.lineWidth = 2.5; c.stroke();
+      }
+      this.drawFruit(p.t, cx, cy, L.cell * 0.36 * k, 0);
+      if (p.frozen) { c.save(); c.translate(cx, cy); this.iceShell(L.cell * 0.42); c.restore(); }
+    }
+    if (g.lock > 0) { c.fillStyle = `rgba(14,29,39,${Math.min(0.5, g.lock)})`; c.fillRect(0, 0, 360, L.pH); }
+  }
+
+  drawFactory(g) {
+    const c = this.c, L = g.L;
+    c.fillStyle = '#122630'; c.fillRect(0, L.fy, 360, L.fH);
+    c.fillStyle = 'rgba(140,205,225,.06)'; c.fillRect(L.jarL, L.beltAy + 9, L.jarR - L.jarL, L.bot - L.beltAy - 9);
+    // 刃
+    c.fillStyle = 'rgba(255,255,255,.045)'; ell(c, L.bx, L.by, L.bl, L.bl); c.fill();
+    c.save(); if (g.bladeHit > 0) c.translate(Math.sin(this.t * 120) * 1.3, 0);
+    c.lineCap = 'round';
+    for (let k = 0; k < g.S.arms; k++) {
+      const a = g.bladeAng + k * Math.PI / g.S.arms, dx = Math.cos(a) * L.bl, dy = Math.sin(a) * L.bl;
+      c.strokeStyle = 'rgba(223,233,238,.25)'; c.lineWidth = 9; c.beginPath(); c.moveTo(L.bx - dx, L.by - dy); c.lineTo(L.bx + dx, L.by + dy); c.stroke();
+      c.strokeStyle = '#e6eef2'; c.lineWidth = 4; c.beginPath(); c.moveTo(L.bx - dx, L.by - dy); c.lineTo(L.bx + dx, L.by + dy); c.stroke();
+    }
+    c.fillStyle = STEEL; ell(c, L.bx, L.by, 6, 6); c.fill(); c.restore();
+    this.drawBelt(g, L.A0, L.A1, L.beltAy, 1); this.drawBelt(g, L.B0, L.B1, L.beltBy, -1);
+    c.fillStyle = '#0f2029'; c.fillRect(L.rects[2].x, L.rects[2].y + 8, L.rects[2].w, L.rects[2].h);
+    for (const b of g.bodies) this.drawBody(g, b);
+    // 瓶のガラス（底は格子＝ゼリーだけが下へ抜ける）
+    c.strokeStyle = 'rgba(200,235,245,.55)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(L.jarL, L.beltAy + 10); c.lineTo(L.jarL, L.bot); c.moveTo(L.jarR, L.bot); c.lineTo(L.jarR, L.beltBy + 10); c.stroke();
+    c.setLineDash([5, 4]); c.beginPath(); c.moveTo(L.jarL, L.bot); c.lineTo(L.jarR, L.bot); c.stroke(); c.setLineDash([]);
+    // カッター
+    for (let i = 0; i < g.slots.length; i++) {
+      const s = L.slots[i], n = g.slots[i], a = g.slotAnim[i] || 0;
+      if (g.pending) { c.strokeStyle = `rgba(126,224,195,${0.5 + 0.4 * Math.sin(this.t * 8)})`; c.lineWidth = 2; rr(c, s.x - 16, s.y - 50, 32, 62, 8); c.stroke(); }
+      if (!n) { c.fillStyle = 'rgba(159,180,192,.25)'; ell(c, s.x, s.y - 22, 4, 4); c.fill(); continue; }
+      c.fillStyle = '#31505f'; c.fillRect(s.x - 2, s.y - 44, 4, 18);
+      c.save(); c.translate(s.x, s.y - 22 + a * 8);
+      c.beginPath(); c.moveTo(-7, -6); c.lineTo(7, -6); c.lineTo(0, 12); c.closePath(); c.fillStyle = '#e6eef2'; c.fill();
+      c.restore();
+      c.fillStyle = INK; c.font = `900 9px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('×' + n, s.x, s.y - 26);
+    }
+    // 工場とお店の仕切り
+    c.fillStyle = '#31505f'; c.fillRect(0, L.fBot - 2, 360, 2);
+  }
+  drawBelt(g, x0, x1, y, dir) {
+    const c = this.c;
+    rr(c, x0 - 5, y - 1, x1 - x0 + 10, 11, 5.5); c.fillStyle = '#0a161d'; c.fill();
+    c.save(); c.clip(); c.strokeStyle = 'rgba(159,180,192,.38)'; c.lineWidth = 2;
+    const ph = (((g.beltPhase * dir) % 12) + 12) % 12;
+    for (let x = x0 - 14 + ph; x < x1 + 14; x += 12) { c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x + 4 * dir, y + 9); c.stroke(); }
+    c.restore();
+  }
+  drawBody(g, b) {
+    const c = this.c, f = FRUITS[b.t];
+    let X = b.x, Y = b.y;
+    if (b.hs > 0) { const k = clamp(b.hs / (b.hs0 || 0.07), 0, 1); X += Math.sin(this.t * 95 + b.r) * 3 * k; }
+    const sc = Math.min(1, 0.4 + b.born * 5);
+    if (b.ice) { c.save(); c.translate(X, Y); c.rotate(b.ang); c.fillStyle = rgb(f.jelly, 0.5); ell(c, 0, 0, b.r * 0.45, b.r * 0.45); c.fill(); this.iceShell(b.r * 0.95 * sc); c.restore(); return; }
+    if (b.frac === 1) {
+      const q = b.sq || 0; c.save(); c.translate(X, Y); c.scale(1 + q * 0.24, 1 - q * 0.2);
+      this.drawFruit(b.t, 0, 0, b.r * sc, b.ang);
+      if (b.frozen) { c.rotate(b.ang); this.iceShell(b.r * 1.06 * sc); }
+      c.restore();
+    } else {
+      const R = g.L.R * sc, a = Math.PI * b.frac;
+      c.save(); c.translate(X, Y); c.rotate(b.ang);
+      c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, -a, a); c.closePath(); c.fillStyle = b.frozen ? '#dff3ff' : rgb(f.jelly, 0.95); c.fill();
+      c.beginPath(); c.arc(0, 0, R - 1.3, -a, a); c.strokeStyle = f.color; c.lineWidth = 2.6; c.stroke();
+      c.restore();
+    }
+    if (b.hp < b.mhp && b.frac === 1) {
+      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(X, Y, b.r + 3, -1.57, -1.57 + 6.283 * Math.max(0, b.hp / b.mhp)); c.stroke();
+    }
+  }
+
+  jellyBlob(x, y, r, col, ice, wob, stretch, ang) {
+    const c = this.c;
+    c.save(); c.translate(x, y);
+    if (stretch) { c.rotate(ang); c.scale(1 + stretch, 1 / (1 + stretch * 0.6)); c.rotate(-ang); }
+    const sq = clamp(wob, -0.35, 0.35);
+    c.scale(1 + sq * 0.6, 1 - sq);
+    c.beginPath(); c.moveTo(-r, r * 0.55);
+    c.bezierCurveTo(-r * 1.05, -r * 0.45, -r * 0.55, -r * 1.02, 0, -r * 1.0);
+    c.bezierCurveTo(r * 0.55, -r * 1.02, r * 1.05, -r * 0.45, r, r * 0.55);
+    c.quadraticCurveTo(r * 0.9, r, 0, r); c.quadraticCurveTo(-r * 0.9, r, -r, r * 0.55);
+    c.closePath();
+    c.fillStyle = ice ? 'rgba(214,240,255,.62)' : col; c.fill();
+    c.strokeStyle = ice ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.35)'; c.lineWidth = 1.1; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, -r * 0.38, -r * 0.45, r * 0.22, r * 0.14, -0.5); c.fill();
+    c.restore();
+  }
+
+  drawShop(g) {
+    const c = this.c, L = g.L;
+    c.fillStyle = '#10212b'; c.fillRect(0, L.sy, 360, L.sH);
+    // ゼリー受け
+    rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = 'rgba(140,205,225,.08)'; c.fill();
+    const fill = g.jelly.reduce((s, j) => s + (j.ice ? 0 : j.vol), 0) / g.S.cap;
+    c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - (L.ty1 - L.ty0) * Math.min(1, fill), 3, (L.ty1 - L.ty0) * Math.min(1, fill));
+    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, 0, 0);
+    c.strokeStyle = 'rgba(200,235,245,.5)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
+    // 席・吸い込み口・客
+    for (let i = 0; i < g.cust.length; i++) {
+      const x = L.seatX(i), cu = g.cust[i];
+      c.fillStyle = '#31505f'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
+      if (cu) this.drawCust(g, cu, i, x);
+    }
+  }
+  drawCust(g, cu, i, x) {
+    const c = this.c, L = g.L, P = CFG.cup;
+    let dy = 0, al = 1;
+    if (cu.st === 'in') { dy = (1 - cu.t / 0.4) * 30; al = cu.t / 0.4; }
+    else if (cu.st === 'leave') { dy = cu.t / 0.5 * 30; al = 1 - cu.t / 0.5; }
+    c.save(); c.globalAlpha = clamp(al, 0, 1);
+    const by = L.cy + 18 + dy;
+    // ストロー
+    const sucking = cu.st === 'wait' && cu.cup.cur;
+    c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(255,243,217,.75)'; c.lineWidth = cu.boost > 0 ? 4 : 3;
+    c.beginPath(); c.moveTo(x + 26, by + 22); c.lineTo(x + 26, L.ty1 + 2); c.lineTo(x, L.ty1 + 2); c.stroke();
+    // 吸われているゼリー
+    if (sucking) {
+      const j = cu.cup.cur, n = L.nozzle(i), k = clamp(1 - j.vol / Math.max(0.01, j.vol + 0.2), 0, 1);
+      const jx = j.x + (n.x - j.x) * 0.6, jy = j.y + (n.y - j.y) * 0.6, ang = Math.atan2(n.y - jy, n.x - jx);
+      this.jellyBlob(jx, jy, Math.max(3, j.r), rgb(FRUITS[j.t].jelly, 0.95), j.ice, Math.sin(this.t * 30) * 0.12, 0.35 + k * 0.3, ang);
+    }
+    // 体
+    const look = cu.look, skin = SKIN[look % 4], hair = HAIR[(look >> 3) % 5];
+    const wf = FRUITS[cu.want[0]];
+    c.fillStyle = cu.sad ? '#6d7f8a' : wf.color; rr(c, x - 17, by + 18, 34, 36, 10); c.fill();
+    // Tシャツの柄（欲しい味）
+    this.drawFruit(cu.want[0], x - (cu.want.length > 1 ? 7 : 0), by + 33, 7, 0);
+    if (cu.want.length > 1) this.drawFruit(cu.want[1], x + 8, by + 33, 7, 0);
+    c.fillStyle = skin; ell(c, x, by + 6, 13, 13); c.fill();
+    c.fillStyle = hair; c.beginPath(); c.arc(x, by + 2, 13, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.fillStyle = INK; const happy = cu.st === 'serve';
+    if (happy) { c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.arc(x - 5, by + 7, 2, Math.PI, 0); c.arc(x + 5, by + 7, 2, Math.PI, 0); c.stroke(); }
+    else { ell(c, x - 5, by + 7, 1.6, 1.6); c.fill(); ell(c, x + 5, by + 7, 1.6, 1.6); c.fill(); }
+    // コップ（欲しい味の色で満ちていく。氷は上に白っぽく）
+    const cw = 16, ch = 22, cx = x + 24, cy = by + 44;
+    c.fillStyle = 'rgba(200,235,245,.15)'; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.fill();
+    let acc = 0;
+    for (let t = 0; t < 5; t++) { const v = cu.cup.mix[t]; if (v <= 0) continue; const h = v / P.size * ch; c.fillStyle = rgb(FRUITS[t].jelly); c.fillRect(cx - cw / 2 + 1, cy - acc - h, cw - 2, h); acc += h; }
+    if (cu.cup.ice > 0) { const h = cu.cup.ice / P.size * ch; c.fillStyle = 'rgba(220,244,255,.85)'; c.fillRect(cx - cw / 2 + 1, cy - acc - h, cw - 2, h); acc += h; }
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.2; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.stroke();
+    // 待ち時間
+    if (cu.st === 'wait') {
+      const k = clamp(cu.p / cu.mp, 0, 1);
+      c.fillStyle = 'rgba(14,29,39,.7)'; rr(c, x - 18, by + 57, 36, 5, 2.5); c.fill();
+      c.fillStyle = k > 0.5 ? MINT : k > 0.25 ? COIN : BERRY; rr(c, x - 18, by + 57, 36 * k, 5, 2.5); c.fill();
+    }
+    c.restore();
+  }
+
+  drawLast10(g) {
+    if (g.state !== 'play' || g.time > 10 || g.time <= 0) return;
+    const c = this.c, met = g.earned >= g.quota, a = this.reduce ? 0.6 : 0.5 + 0.5 * Math.sin(this.t * Math.PI * (met ? 1 : 2.4));
+    c.globalAlpha = met ? 0.08 + 0.04 * a : 0.16 + 0.1 * a; c.fillStyle = met ? COIN : BERRY;
+    c.font = `400 ${Math.round(g.L.fH * 0.5)}px ${DFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(Math.ceil(g.time)), 360 * 0.3, g.L.fy + g.L.fH * 0.62); c.globalAlpha = 1;
+  }
+
+  drawFx(g) {
+    const c = this.c;
+    for (const p of this.fx) {
+      const a = clamp(p.life / p.max, 0, 1);
+      c.globalAlpha = a;
+      if (p.type === 'drop') { c.fillStyle = p.col; ell(c, p.x, p.y, p.s, p.s); c.fill(); }
+      else if (p.type === 'shard') { c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.beginPath(); c.moveTo(0, -p.s * 1.6); c.lineTo(p.s, 0); c.lineTo(0, p.s * 1.6); c.lineTo(-p.s, 0); c.closePath(); c.fill(); c.restore(); }
+      else if (p.type === 'spark') { c.strokeStyle = p.col; c.lineWidth = 1.2; const s = p.s * 1.8 * a; c.beginPath(); c.moveTo(p.x - s, p.y); c.lineTo(p.x + s, p.y); c.moveTo(p.x, p.y - s); c.lineTo(p.x, p.y + s); c.stroke(); }
+      else if (p.type === 'ring') { c.globalAlpha = a * 0.8; c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, p.s * (1 - a) + 4, 0, 6.283); c.stroke(); }
+      else if (p.type === 'hit') {
+        const R = p.s * (0.75 + 0.55 * (1 - a)); c.globalAlpha = Math.min(1, a * 1.7); c.save(); c.translate(p.x, p.y); c.rotate(p.a || 0);
+        c.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? R * 0.42 : R, an = i * Math.PI / 4; c.lineTo(Math.cos(an) * q, Math.sin(an) * q); } c.closePath();
+        c.strokeStyle = 'rgba(14,29,39,.85)'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.fillStyle = p.col; ell(c, 0, 0, R * 0.3, R * 0.3); c.fill(); c.restore();
+      } else if (p.type === 'trail') { c.globalAlpha = a * 0.7; c.strokeStyle = '#dff3ff'; c.lineWidth = 4 * a + 0.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x2, p.y2); c.stroke(); }
+    }
+    c.globalAlpha = 1; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    for (const t of this.texts) {
+      c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(14,29,39,.9)';
+      c.strokeText(t.s, t.x, t.y); c.fillStyle = t.col; c.fillText(t.s, t.x, t.y);
+    }
+    if (this.banner) {
+      const b = this.banner; c.globalAlpha = clamp(b.t, 0, 1); c.font = `400 26px ${DFONT}`; c.lineWidth = 7; c.strokeStyle = 'rgba(14,29,39,.92)';
+      c.strokeText(b.s, 180, g.L.fy + g.L.fH * 0.34); c.fillStyle = b.col || CREAM; c.fillText(b.s, 180, g.L.fy + g.L.fH * 0.34);
+    }
+    c.globalAlpha = 1;
+  }
+  trail(x, y, x2, y2) { this.fx.push({ type: 'trail', x, y, x2, y2, life: 0.2, max: 0.2 }); }
+}
+
+function ell(c, x, y, rx, ry, rot) { c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, 6.2832); }
+function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }

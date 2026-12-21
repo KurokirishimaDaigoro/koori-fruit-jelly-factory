@@ -1,0 +1,61 @@
+/* 画面の枠（HUD・モーダル）。初版。Codex 側で見た目を詰める想定 */
+:root {
+  --ink: #0e1d27; --panel: #17303d; --line: #2a4a5a; --steel: #9fb4c0; --cream: #fff3d9;
+  --coin: #ffcf3f; --berry: #ff5c7a; --mint: #7ee0c3;
+  --f-display: "Mochiy Pop One", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --f-body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--ink); color: var(--cream); font-family: var(--f-body); font-weight: 700; font-size: 14px;
+  display: flex; justify-content: center; overflow: hidden; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+#app { width: 100%; max-width: 440px; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
+#hud { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; gap: 8px; }
+.day { font-family: var(--f-display); font-size: 13px; white-space: nowrap; }
+.quota { flex: 1; min-width: 0; height: 18px; border-radius: 9px; background: var(--panel); position: relative; overflow: hidden; border: 1px solid var(--line); }
+#hQfill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--mint); opacity: .85; transition: width .3s; }
+#hQfill.met { background: var(--coin); }
+#hQ { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; text-shadow: 0 1px 2px var(--ink); }
+.timer { --p: 1; --tc: var(--mint); flex: none; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--tc) calc(var(--p)*360deg), #1d3644 0); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.timer::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--ink); }
+.timer b, .timer small { position: relative; }
+.timer b { font-family: var(--f-display); font-weight: 400; font-size: 16px; line-height: 1; }
+.timer small { font-size: 9px; color: var(--steel); }
+.timer.mid { --tc: var(--coin); }
+.timer.alarm { --tc: var(--berry); animation: alarm .45s ease-in-out infinite alternate; }
+@keyframes alarm { to { transform: scale(1.1); } }
+.coin { color: var(--coin); font-size: 14px; white-space: nowrap; }
+.coin b { color: var(--cream); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.gacha { flex: 1; height: 30px; border-radius: 15px; border: 1px solid var(--line); background: var(--panel); color: var(--steel); }
+.gacha.can { background: var(--coin); color: var(--ink); border-color: var(--coin); }
+.gacha b { font-family: var(--f-display); font-weight: 400; }
+.menu { width: 34px; height: 30px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+#stage { flex: 1; min-height: 0; position: relative; }
+#cv { position: absolute; inset: 0; display: block; touch-action: none; }
+#placeBar { position: absolute; left: 0; right: 0; bottom: 8px; margin: auto; width: fit-content; max-width: 96%; display: flex; gap: 8px; align-items: center; background: rgba(14,29,39,.92); border: 1px solid var(--mint); border-radius: 12px; padding: 8px 10px; font-size: 12px; }
+#placeBar button { border-radius: 8px; border: 1px solid var(--line); background: var(--panel); padding: 4px 8px; }
+#modal { position: fixed; inset: 0; background: rgba(8,16,22,.72); display: grid; place-items: center; z-index: 10; padding: 16px; }
+#mCard { width: min(380px, 100%); max-height: 92vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; text-align: center; }
+#mCard h1, #mCard h2 { font-family: var(--f-display); font-weight: 400; margin: 4px 0 10px; }
+#mCard h1 { font-size: 24px; } #mCard h2 { font-size: 20px; }
+#mCard p { margin: 8px 0; line-height: 1.55; }
+.big { display: block; width: 100%; margin-top: 12px; padding: 12px; font-family: var(--f-display); font-size: 17px; border: none; border-radius: 14px; background: var(--coin); color: var(--ink); }
+.ghost { display: block; width: 100%; margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: transparent; }
+.parts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.part { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #10232d; }
+.part .rar { grid-row: span 2; align-self: center; font-family: var(--f-display); font-size: 13px; color: var(--steel); }
+.part.r-R .rar { color: var(--mint); } .part.r-SR .rar { color: var(--coin); }
+.part small { color: var(--steel); font-weight: 500; }
+.cat { font-style: normal; font-size: 10px; margin-left: 6px; color: var(--steel); }
+.stat { font-size: 11px; color: var(--steel); }
+.how { text-align: left; padding-left: 0; list-style: none; font-weight: 500; line-height: 1.6; }
+.how li { display: flex; gap: 8px; margin: 8px 0; }
+.how i { font-style: normal; font-family: var(--f-display); color: var(--coin); }

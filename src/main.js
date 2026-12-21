@@ -19,7 +19,8 @@ const R = new Renderer($('cv'));
 const A = new Audio();
 A.muted = load('kfj_mute') === '1';
 R.optShake = load('kfj_shake') !== '0';
-let best = +load('kfj_best') || 0;
+const readBest = v => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 && n <= 1e9 ? n : 0; }; // 壊れた値（文字・負・無限大・桁あふれ）は 0
+let best = readBest(load('kfj_best'));
 let modalOpen = false, resultShown = false;
 globalThis.__kfj = { get g() { return g; }, R, A, CFG }; // デバッグ・自動テスト用
 

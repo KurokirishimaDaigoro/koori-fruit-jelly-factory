@@ -1,6 +1,6 @@
 # 申し送りメモ（Opus → Codex）
 
-最終更新: 2026-12-21 Opus（通しプレイ検証・「維持する要素」の突き合わせ）
+最終更新: 2026-12-21 Opus（ボットの待ち方・保存まわりの確認）
 
 ## ファイル所有
 
@@ -10,6 +10,7 @@
 | `src/game/config.js` | Opus | **数値はすべてここ**（ノルマ、硬度、価格、吸引速度…） |
 | `tools/bot.mjs` | Opus | バランス検証ボット（ブラウザ不要） |
 | `tools/shot.mjs` | Opus | プレイ確認用スクリーンショット（Codex が tests/ に移してもよい） |
+| `tools/savecheck.mjs` | Opus | 保存まわりの境界ケース（途中でリロード、壊れた値、localStorage が使えない）を実ブラウザで確かめる。tests/ の土台にしてよい |
 | `tools/walk.mjs` | Opus | 実ブラウザで DAY1 から複数日を通しで遊ぶ（本物のクリックで、ガチャ・配置・売却・ごほうび・ポーズ・未達→リトライ・DAY1から、を踏む）。tests/ の土台にしてよい |
 | `SPEC.md` | Opus | 仕様 |
 | `src/render/` | **Codex**（初版は Opus の仮実装） | Canvas 2D 描画・演出粒子 |
@@ -78,6 +79,17 @@
 | カッターの配置 | `#placeBar`（main.js `placeBar`）＋キャンバスのスロットをタップ | `g.pending`、`g.placePending(i)` `g.sellPending()` |
 | 開店のひとこと | render `onEvents` の `dayStart`（文字を2.6秒） | `dayStart.note` |
 | タイトル・ポーズ・結果・ガチャ | `#modal`（main.js） | `g.choices` `g.chooseReward(i)` `g.retryDay()` `g.buyGacha()` `g.takePart(p)` |
+
+## 保存（localStorage、main.js）
+
+| キー | 中身 | 読み方 |
+|---|---|---|
+| `kfj_tut` | `'1'` ならチュートリアル完了 | それ以外は未完了 |
+| `kfj_mute` | `'1'` ならサウンドOFF | それ以外はON |
+| `kfj_shake` | `'0'` なら画面のゆれOFF | それ以外はON |
+| `kfj_best` | ベストスコア（閉店時に保存） | 0〜10億の整数だけ。壊れた値は 0 |
+
+遊んでいる途中の状態は保存しない（元ゲームと同じ。要判断15）。localStorage が使えない環境でも例外を出さずに遊べる（`tools/savecheck.mjs` で確認）。
 
 ## 「維持する要素」の突き合わせ（SPEC.md、2026-12-21 Opus 確認）
 

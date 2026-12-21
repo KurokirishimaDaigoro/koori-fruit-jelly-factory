@@ -36,12 +36,14 @@ for (const s of opt.sets) { // a.b.c=値
 // 腕前。tap=パズルを1手打つ間隔(秒)、boost=客タップの間隔、cut=手動カットの間隔（0=しない）、miss=おすすめ以外を打つ確率
 const PROFILES = {
 // wait=ゼリー受けが半分以上たまっていて、足りない味が作れないときは手を止める（考えて打つ）
+// churn=wait で待ちはじめてこの秒数たっても欲しい味の手が出ないとき、いちばん害の少ない手（bestGroup）で盤面を動かす（人がやること）。
+//       0=待ち続ける（PR #3 までの挙動。--p churn=0 で再現）
 // beginner と expert は 2026-12-21 に追加（目標難易度＝要判断10 の材料。既存3種の結果は変わらない）
   beginner: { tap: 2.2, boost: 0, cut: 0, miss: 0.5, gacha: false, wait: false, pick: 'random' }, // 盤面を眺めながらゆっくり。ガチャを買わない、ごほうびは適当
   casual: { tap: 1.6, boost: 0, cut: 0, miss: 0.35, gacha: true, wait: false },
-  normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true },
-  good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true },
-  expert: { tap: 0.5, boost: 0.6, cut: 0.7, miss: 0.0, gacha: true, wait: true, neko: 0.5 }, // 手が空いたらまねきねこも
+  normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true, churn: 2 },
+  good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true, churn: 2 },
+  expert: { tap: 0.5, boost: 0.6, cut: 0.7, miss: 0.0, gacha: true, wait: true, churn: 2, neko: 0.5 }, // 手が空いたらまねきねこも
 };
 // ごほうびの好み（左ほど優先）
 const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'stock', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint', 'hold'];
@@ -60,7 +62,7 @@ function randomGroup(g) {
 }
 
 function playDay(g, P, brain) {
-  let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false;
+  let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false, waitFrom = null;
   while (g.state === 'play' || g.state === 'closing') {
     if (g.state === 'play') {
       tapT -= STEP;
@@ -75,10 +77,14 @@ function playDay(g, P, brain) {
             if (b) {
               const fill = TK.tankFlavorVol(g) / g.S.cap, t = g.grid[b.x][b.y].t;
               const useful = b.frozen || PZ.needBy(g)[t] > 0 || fill < 0.5;
-              if (!P.wait || useful) mv = [b.x, b.y];
-            }
+              if (!P.wait || useful) { mv = [b.x, b.y]; waitFrom = null; }
+              else if (P.churn && !full) { // 待っている。長くなったら盤面を動かす
+                if (waitFrom === null) waitFrom = g.time;
+                else if (waitFrom - g.time >= P.churn) { mv = [b.x, b.y]; waitFrom = null; brain.churns++; }
+              }
+            } else waitFrom = null;
           }
-          if (mv) g.tapCell(mv[0], mv[1]);
+          if (mv) { g.tapCell(mv[0], mv[1]); waitFrom = null; }
           idle = !mv;
         } else idle = true;
       }
@@ -131,7 +137,7 @@ function trace(g) {
 }
 
 function runSeed(seed, P) {
-  const g = new Game(seed), brain = { rng: g.rng };
+  const g = new Game(seed), brain = { rng: g.rng, churns: 0 };
   g.start();
   const days = [];
   let retries = 0;
@@ -147,7 +153,7 @@ function runSeed(seed, P) {
     } else if (retries < opt.retries) { retries++; g.retryDay(); }
     else break;
   }
-  return { seed, days, reached: g.day, retries, own: g.own };
+  return { seed, days, reached: g.day, retries, own: g.own, churns: brain.churns };
 }
 
 for (const s of opt.pset || []) { const [k, val] = s.split('='); for (const P of Object.values(PROFILES)) P[k] = val === 'true' ? true : val === 'false' ? false : +val; }
@@ -176,12 +182,13 @@ for (const name of profs) {
   // 生き残り: その日を最後までクリアできた割合（やり直し込み）。DAY N をクリア＝ reached > N
   const surv = []; for (let d = 1; d <= opt.days; d++) surv.push(runs.filter(r => r.reached > d).length / runs.length);
   const rUsed = runs.map(r => r.retries).sort((a, b) => a - b);
-  summary.push({ name, surv, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
+  const nDays = runs.reduce((a, r) => a + r.days.length, 0), churn = runs.reduce((a, r) => a + r.churns, 0) / nDays;
+  summary.push({ name, surv, churn, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
   if (opt.verbose) for (const r of runs.slice(0, 3)) console.log('seed', r.seed, 'parts', JSON.stringify(r.own), r.days.map(d => `D${d.day}:${d.earned}/${d.quota}${d.cleared ? '' : '×'}`).join(' '));
 }
 if (summary.length) { // 腕前ごとの「何日目までクリアできたか」を1表に
   console.log(`\n=== 生き残り（DAY N をクリアした割合、やり直し${opt.retries}回まで） seeds=${opt.seeds}`);
-  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均');
-  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)}`);
+  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日');
+  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)}`);
 }
 if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

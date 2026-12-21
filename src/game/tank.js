@@ -92,7 +92,7 @@ export function stepCustomers(g, dt) {
       continue;
     }
     cu.t += dt; if (cu.boost > 0) cu.boost -= dt;
-    if (cu.st === 'in') { if (cu.t > 0.4) { cu.st = 'wait'; cu.t = 0; } }
+    if (cu.st === 'in') { if (cu.t > C.inT) { cu.st = 'wait'; cu.t = 0; } }
     else if (cu.st === 'wait') {
       cu.p -= dt;
       if (cu.p <= 0) {
@@ -105,8 +105,8 @@ export function stepCustomers(g, dt) {
         }
         g.emit('leave', { i, x: g.L.seatX(i) });
       }
-    } else if (cu.st === 'serve') { if (cu.t > 1.15) { cu.st = 'leave'; cu.t = 0; } }
-    else if (cu.t > 0.5) {
+    } else if (cu.st === 'serve') { if (cu.t > C.serveT) { cu.st = 'leave'; cu.t = 0; } }
+    else if (cu.t > C.leaveT) {
       g.cust[i] = null;
       g.custCd[i] = g.rng.range(C.gap[0], C.gap[1]) / (1 + C.gapDay * g.day) * g.S.cust * (g.fest ? CFG.festCust : 1);
     }
@@ -126,7 +126,7 @@ function tankPhys(g, dt) {
       const dx = n.x - j.x, dy = n.y - j.y, d = Math.hypot(dx, dy) || 1;
       if (accepts(cu, j)) {
         if (d > m.range) continue;
-        const a = m.pull * (1 - d / m.range) * (j.ice ? P.iceMul : 1);
+        const a = m.pull * Math.sqrt(1 - d / m.range) * (j.ice ? P.iceMul : 1);
         j.vx += dx / d * a * dt; j.vy += dy / d * a * dt; j.pulled = true;
       } else if (d < j.r + P.catch + 10) { // 違う味は吸い込み口から少しどかす
         j.vx += (j.x >= n.x ? 1 : -1) * P.repel * dt; j.vy -= P.repel * 0.3 * dt;

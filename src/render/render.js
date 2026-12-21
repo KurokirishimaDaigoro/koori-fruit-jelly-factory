@@ -265,8 +265,9 @@ export class Renderer {
   drawCust(g, cu, i, x) {
     const c = this.c, L = g.L, P = CFG.cup;
     let dy = 0, al = 1;
-    if (cu.st === 'in') { dy = (1 - cu.t / 0.4) * 30; al = cu.t / 0.4; }
-    else if (cu.st === 'leave') { dy = cu.t / 0.5 * 30; al = 1 - cu.t / 0.5; }
+    const C = CFG.cust;
+    if (cu.st === 'in') { dy = (1 - cu.t / C.inT) * 30; al = cu.t / C.inT; }
+    else if (cu.st === 'leave') { dy = cu.t / C.leaveT * 30; al = 1 - cu.t / C.leaveT; }
     c.save(); c.globalAlpha = clamp(al, 0, 1);
     const by = L.cy + 18 + dy;
     // ストロー

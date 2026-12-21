@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// バランス検証ボット。ブラウザなしで src/game を固定刻みで回し、日ごとの売上とノルマを集計する。
+//   node tools/bot.mjs                       # 既定: 3種類の腕前 × 20シード × 12日
+//   node tools/bot.mjs --days 8 --seeds 50
+//   node tools/bot.mjs --profile normal --verbose
+//   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
+//   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
+//   node tools/bot.mjs --json out.json
+import { CFG } from '../src/game/config.js';
+import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
+
+const args = process.argv.slice(2);
+const opt = { days: 12, seeds: 20, profile: 'all', retries: 2, verbose: false, json: null, sets: [] };
+for (let i = 0; i < args.length; i++) {
+  const a = args[i], v = args[i + 1];
+  if (a === '--days') { opt.days = +v; i++; }
+  else if (a === '--seeds') { opt.seeds = +v; i++; }
+  else if (a === '--profile') { opt.profile = v; i++; }
+  else if (a === '--retries') { opt.retries = +v; i++; }
+  else if (a === '--json') { opt.json = v; i++; }
+  else if (a === '--set') { opt.sets.push(v); i++; }
+  else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
+  else if (a === '--verbose' || a === '-v') opt.verbose = true;
+}
+for (const s of opt.sets) { // a.b.c=値
+  const [k, val] = s.split('='), path = k.split('.');
+  let o = CFG; for (let i = 0; i < path.length - 1; i++) o = o[path[i]];
+  const last = path[path.length - 1];
+  o[last] = val.includes(',') ? val.split(',').map(Number) : isNaN(+val) ? val : +val;
+}
+
+// 腕前。tap=パズルを1手打つ間隔(秒)、boost=客タップの間隔、cut=手動カットの間隔（0=しない）、miss=おすすめ以外を打つ確率
+const PROFILES = {
+// wait=ゼリー受けが半分以上たまっていて、足りない味が作れないときは手を止める（考えて打つ）
+  casual: { tap: 1.6, boost: 0, cut: 0, miss: 0.35, gacha: true, wait: false },
+  normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true },
+  good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true },
+};
+// ごほうびの好み（左ほど優先）
+const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint'];
+
+function placeCutter(g) {
+  let best = -1, bv = 99;
+  for (let i = 0; i < g.slots.length; i++) { const v = g.slots[i] || 0; if (v < bv) { bv = v; best = i; } }
+  if (best >= 0 && bv < g.pending.cut) g.placePending(best); else g.sellPending();
+}
+function take(g, p, after) { g.takePart(p, after); if (g.pending) placeCutter(g); }
+
+function randomGroup(g) {
+  const c = [];
+  for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) { const p = g.grid[x][y]; if (p && !p.frozen && p.off >= -4 && PZ.findGroup(g, x, y).length >= 3) c.push([x, y]); }
+  return c.length ? g.rng.pick(c) : null;
+}
+
+function playDay(g, P, brain) {
+  let tapT = 0.5, boostT = 1, cutT = 1;
+  while (g.state === 'play' || g.state === 'closing') {
+    if (g.state === 'play') {
+      tapT -= STEP;
+      if (tapT <= 0) {
+        tapT = P.tap * brain.rng.range(0.7, 1.3);
+        if (!FA.factoryFull(g)) {
+          let mv = null;
+          if (brain.rng.next() < P.miss) mv = randomGroup(g);
+          if (!mv) {
+            const b = PZ.bestGroup(g);
+            if (b) {
+              const fill = TK.tankFlavorVol(g) / g.S.cap, t = g.grid[b.x][b.y].t;
+              const useful = b.frozen || PZ.needBy(g)[t] > 0 || fill < 0.5;
+              if (!P.wait || useful) mv = [b.x, b.y];
+            }
+          }
+          if (mv) g.tapCell(mv[0], mv[1]);
+        }
+      }
+      if (P.boost) {
+        boostT -= STEP;
+        if (boostT <= 0) {
+          boostT = P.boost * brain.rng.range(0.7, 1.3);
+          let bi = -1, bs = -1; // 吸っている途中、または欲しい味がタンクにある客を優先
+          for (let i = 0; i < g.cust.length; i++) {
+            const cu = g.cust[i]; if (!cu || cu.st !== 'wait' || cu.boost > 0) continue;
+            const s = (cu.cup.cur ? 2 : 0) + cu.cup.vol + (1 - cu.p / cu.mp);
+            if (s > bs) { bs = s; bi = i; }
+          }
+          if (bi >= 0) g.tapCustomer(bi);
+        }
+      }
+      if (P.cut) {
+        cutT -= STEP;
+        if (cutT <= 0) {
+          cutT = P.cut * brain.rng.range(0.7, 1.3);
+          let tb = null; for (const b of g.bodies) if (!b.ice && b.frac >= 0.5 && (!tb || b.frac > tb.frac)) tb = b;
+          if (tb) g.cut(tb.x, tb.y, tb.x, tb.y, null);
+        }
+      }
+      if (P.gacha && g.coins >= g.gachaCost + 10 && g.time > 5) { const p = g.buyGacha(); if (p) take(g, p); }
+    }
+    g.step(STEP);
+  }
+}
+
+function runSeed(seed, P) {
+  const g = new Game(seed), brain = { rng: g.rng };
+  g.start();
+  const days = [];
+  let retries = 0;
+  while (g.day <= opt.days) {
+    playDay(g, P, brain);
+    const h = g.history[g.history.length - 1];
+    days.push(h);
+    if (g.cleared) {
+      const ch = g.choices; let pi = 0, pr = 99;
+      ch.forEach((p, i) => { const r = PREF.indexOf(p.id); const rr = r < 0 ? 50 : r; if (rr < pr) { pr = rr; pi = i; } });
+      g.chooseReward(pi); if (g.pending) placeCutter(g);
+    } else if (retries < opt.retries) { retries++; g.retryDay(); }
+    else break;
+  }
+  return { seed, days, reached: g.day, own: g.own };
+}
+
+for (const s of opt.pset || []) { const [k, val] = s.split('='); for (const P of Object.values(PROFILES)) P[k] = val === 'true' ? true : val === 'false' ? false : +val; }
+const profs = opt.profile === 'all' ? Object.keys(PROFILES) : [opt.profile];
+const out = {};
+for (const name of profs) {
+  const P = PROFILES[name], runs = [];
+  for (let s = 1; s <= opt.seeds; s++) runs.push(runSeed(s * 7919, P));
+  out[name] = runs;
+  // 日ごとの集計（その日の最初の挑戦）
+  console.log(`\n=== ${name}  (tap ${P.tap}s, boost ${P.boost || '-'}s, cut ${P.cut || '-'}s, miss ${P.miss})  seeds=${opt.seeds} retries=${opt.retries}`);
+  console.log('day quota | 到達 初回クリア率 | 売上 中央(p25-p75) 比 | 杯 帰客 満杯秒 | ゼリー 氷');
+  for (let d = 1; d <= opt.days; d++) {
+    const first = runs.map(r => r.days.find(x => x.day === d)).filter(Boolean);
+    if (!first.length) break;
+    const e = first.map(x => x.earned).sort((a, b) => a - b), q = first[0].quota;
+    const med = e[e.length >> 1], p25 = e[Math.floor(e.length * 0.25)], p75 = e[Math.floor(e.length * 0.75)];
+    const clr = first.filter(x => x.cleared).length / first.length;
+    const avg = f => (first.reduce((s, x) => s + f(x), 0) / first.length);
+    console.log(`${String(d).padStart(3)} ${String(q).padStart(5)} | ${String(first.length).padStart(4)} ${(clr * 100).toFixed(0).padStart(6)}% | ${String(med).padStart(5)} (${p25}-${p75}) ${(med / q).toFixed(2)} | ${avg(x => x.cups).toFixed(1).padStart(4)} ${avg(x => x.stats.left).toFixed(1).padStart(4)} ${avg(x => x.stats.fullT).toFixed(1).padStart(5)} | ${avg(x => x.stats.jellyMade.reduce((a, b) => a + b, 0)).toFixed(1).padStart(5)} ${avg(x => x.stats.iceMade).toFixed(1).padStart(4)}`);
+  }
+  const reach = runs.map(r => r.reached).sort((a, b) => a - b);
+  console.log(`到達日 中央 ${reach[reach.length >> 1]}  最小 ${reach[0]}  最大 ${reach[reach.length - 1]}  (やり直し${opt.retries}回まで)`);
+  if (opt.verbose) for (const r of runs.slice(0, 3)) console.log('seed', r.seed, 'parts', JSON.stringify(r.own), r.days.map(d => `D${d.day}:${d.earned}/${d.quota}${d.cleared ? '' : '×'}`).join(' '));
+}
+if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

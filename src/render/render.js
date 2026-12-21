@@ -357,6 +357,14 @@ export class Renderer {
       c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(14,29,39,.9)';
       c.strokeText(t.s, t.x, t.y); c.fillStyle = t.col; c.fillText(t.s, t.x, t.y);
     }
+    if (g.tip) { // チュートリアルの吹き出し（仮）
+      const tp = g.tip, ls = tp.s.split('\n'); c.font = `900 13px ${FONT}`;
+      let w = 0; for (const l of ls) w = Math.max(w, c.measureText(l).width); w += 26;
+      const h = ls.length * 18 + 10, x = clamp(180 - w / 2, 4, 356 - w), y = tp.y - h / 2 + (this.reduce ? 0 : Math.sin(this.t * 4) * 2);
+      c.globalAlpha = clamp(tp.t * 5, 0, 1); rr(c, x, y, w, h, 14); c.fillStyle = CREAM; c.fill(); c.strokeStyle = 'rgba(14,29,39,.9)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#23323b'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 14 + i * 18));
+      c.globalAlpha = 1;
+    }
     if (this.banner) {
       const b = this.banner; c.globalAlpha = clamp(b.t, 0, 1); c.font = `400 26px ${DFONT}`; c.lineWidth = 7; c.strokeStyle = 'rgba(14,29,39,.92)';
       c.strokeText(b.s, 180, g.L.fy + g.L.fH * 0.34); c.fillStyle = b.col || CREAM; c.fillText(b.s, 180, g.L.fy + g.L.fH * 0.34);

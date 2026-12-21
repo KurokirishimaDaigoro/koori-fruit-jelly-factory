@@ -7,6 +7,7 @@ import { computeLayout } from './layout.js';
 import * as PZ from './puzzle.js';
 import * as FA from './factory.js';
 import * as TK from './tank.js';
+import * as TU from './tutorial.js';
 
 export const STEP = 1 / 60;
 
@@ -18,8 +19,9 @@ export function quotaFor(day, ease = 0) {
 const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
 
 export class Game {
-  constructor(seed = (Math.random() * 2 ** 31) | 0) {
-    this.seed = seed;
+  // opts.tutorial: 最初の3ステップの吹き出しを出す / opts.tips: ワンショットの吹き出しを出す（どちらもボットは既定で出さない）
+  constructor(seed = (Math.random() * 2 ** 31) | 0, opts = {}) {
+    this.seed = seed; this.opts = opts;
     this.rng = makeRng(seed);
     this.events = [];
     this.reset();
@@ -46,6 +48,7 @@ export class Game {
       frostT: CFG.frost[0], combo: 0, lastSale: -99, cups: 0, dayCups: 0, ease: 0, fest: false,
       started: false, idleT: 0, hint: null, hintT: 0, pickT: CFG.puzzle.pickGap, pickHalf: false, closeT: 0,
       neko: { combo: 0, last: -9, gap: 0, wave: 0, boost: 0 },
+      tut: this.opts.tutorial ? 0 : 3, tips: !!this.opts.tips, tip: null, tipsSeen: {},
       stats: newStats(), history: [],
     });
     this.relayout();
@@ -145,7 +148,7 @@ export class Game {
     }
   }
   pickGap() { return CFG.puzzle.pickGap / (1 + 0.6 * (this.S.pick - 1)); }
-  hintDelay() { const h = CFG.puzzle.hint; return h[Math.min(this.S.hint, h.length - 1)] * (this.hint && this.hint.frozen ? CFG.puzzle.hintFrozenMul : 1); }
+  hintDelay() { if (this.tut === 0) return 0; const h = CFG.puzzle.hint; return h[Math.min(this.S.hint, h.length - 1)] * (this.hint && this.hint.frozen ? CFG.puzzle.hintFrozenMul : 1); }
 
   // ---------- 1日の流れ ----------
   endDay() {
@@ -179,12 +182,14 @@ export class Game {
     this.stats = newStats();
     this.state = 'play';
     this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0 });
+    TU.onDayStart(this);
   }
 
   // ---------- 1刻み ----------
   step(dt = STEP) {
     this.t += dt;
     if (this.pending) return;
+    TU.stepTutorial(this, dt);
     if (this.state === 'closing') { this.closeT -= dt; if (this.closeT <= 0) this.showResult(); return; }
     if (this.state !== 'play') return;
     this.pt += dt;
@@ -220,4 +225,4 @@ export class Game {
   }
 }
 
-export { PZ, FA, TK };
+export { PZ, FA, TK, TU };

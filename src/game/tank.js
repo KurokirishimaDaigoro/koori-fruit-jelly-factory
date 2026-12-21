@@ -79,7 +79,8 @@ function sell(g, i) {
 function releaseCur(g, cu, i) {
   const j = cu.cup.cur; if (!j) return;
   cu.cup.cur = null;
-  if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; g.jelly.push(j); }
+  // 吸いきれなかった残りはタンクへ戻す。つかんだときの dead を外さないと次の stepTank で消えてしまう
+  if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; j.dead = false; g.jelly.push(j); }
 }
 
 export function stepCustomers(g, dt) {

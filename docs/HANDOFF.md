@@ -1,6 +1,6 @@
 # 申し送りメモ（Opus → Codex）
 
-最終更新: 2026-12-21 Opus（初回骨格）
+最終更新: 2026-12-21 Opus（レビュー修正・ホールド枠・ゼリーカップ・店ランク）
 
 ## ファイル所有
 
@@ -41,6 +41,8 @@
 | `full` / `fail` | — | 工場がいっぱい／マッチ不成立 |
 | `quota` / `last10` / `tick` / `dayStart` / `dayEnd` | met, s, day, fest, retry, cleared | 進行 |
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
+| `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
+| `stockFill` / `stockSel` / `stockShort` | k, t, ice | ゼリーカップ（渡したときは `sale`） |
 
 ## ゼリーの状態（描画用に読めるもの）
 
@@ -60,5 +62,5 @@
 
 ## まだ無いもの（Opus 側の予定）
 
-- パーツ「ゼリーカップ（旧ジュースビン）」「ホールド枠」は未実装（`impl:false` でガチャ・ごほうびに出ない）
-- まねきねこ、店ランク、チュートリアルの吹き出し
+- まねきねこ、チュートリアルの吹き出し
+- ホールド枠・ゼリーカップは HUD 下の DOM ボタン列（`#toolRow`）で仮置き。見た目は Codex 側で自由に（`g.hold` `g.holdArm` `g.stocks` `g.stockSel` を読む／`g.armHold(i)` `g.tapStock(k)` を呼ぶ）

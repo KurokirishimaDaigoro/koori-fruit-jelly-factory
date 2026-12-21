@@ -15,7 +15,7 @@ export function quotaFor(day, ease = 0) {
   return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
 }
 
-const newStats = () => ({ matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
+const newStats = () => ({ holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
 
 export class Game {
   constructor(seed = (Math.random() * 2 ** 31) | 0) {
@@ -41,6 +41,7 @@ export class Game {
       gachaCost: CFG.gacha.cost,
       seats: C.seats, cust: new Array(C.seats).fill(null), custCd: C.firstCd.slice(0, C.seats),
       pending: null, afterPlace: null, choices: null, cleared: false,
+      hold: [], holdArm: -1, stocks: [], stockSel: -1,
       bladeAng: 0, beltPhase: 0, bladeHit: 0, stop: 0, lock: 0,
       frostT: CFG.frost[0], combo: 0, lastSale: -99, cups: 0, dayCups: 0, ease: 0, fest: false,
       started: false, idleT: 0, hint: null, hintT: 0, pickT: CFG.puzzle.pickGap, pickHalf: false, closeT: 0,
@@ -52,9 +53,21 @@ export class Game {
 
   // ---------- 操作（入力とボットが呼ぶ） ----------
   canAct() { return this.state === 'play' && !this.pending; }
-  tapCell(x, y) { return this.canAct() && PZ.tapCell(this, x, y); }
+  tapCell(x, y) { if (!this.canAct()) return false; return this.holdArm >= 0 ? PZ.holdTap(this, x, y) : PZ.tapCell(this, x, y); }
+  // ホールド枠をタップ: 構える／構えをやめる。次に盤面をタップすると抜き取り・入れかえ
+  armHold(i) { if (!this.canAct() || i < 0 || i >= this.hold.length) return false; this.holdArm = this.holdArm === i ? -1 : i; this.stockSel = -1; this.emit('holdArm', { i }); return true; }
+  // ゼリーカップをタップ: 空ならすくう、入っていれば選ぶ（次に客をタップで渡す）
+  tapStock(k) {
+    if (!this.canAct() || k < 0 || k >= this.stocks.length) return false;
+    this.holdArm = -1;
+    if (this.stocks[k]) { this.stockSel = this.stockSel === k ? -1 : k; this.emit('stockSel', { k }); return true; }
+    return TK.fillStock(this, k);
+  }
+  rankIndex() { let r = 0; CFG.ranks.forEach(([n], i) => { if (this.cups >= n) r = i; }); return r; }
+  rankName() { return CFG.ranks[this.rankIndex()][1]; }
+  rankNext() { const nx = CFG.ranks[this.rankIndex() + 1]; return nx ? nx[0] - this.cups : 0; }
   cut(x1, y1, x2, y2, swipe) { return this.canAct() ? FA.playerCut(this, x1, y1, x2, y2, swipe) : 0; }
-  tapCustomer(i) { return this.canAct() && TK.boostCust(this, i); }
+  tapCustomer(i) { if (!this.canAct()) return false; return this.stockSel >= 0 ? TK.giveStock(this, this.stockSel, i) : TK.boostCust(this, i); }
 
   start() { this.state = 'play'; this.emit('dayStart', { day: this.day, fest: this.fest }); }
 
@@ -114,6 +127,8 @@ export class Game {
       case 'hint': S.hint++; this.hintT = 0; break;
       case 'pick': S.pick++; this.pickT = Math.min(this.pickT, this.pickGap()); break;
       case 'syn': S.syn++; break;
+      case 'hold': this.hold.push(null); break;
+      case 'stock': this.stocks.push(null); break;
     }
   }
   pickGap() { return CFG.puzzle.pickGap / (1 + 0.6 * (this.S.pick - 1)); }

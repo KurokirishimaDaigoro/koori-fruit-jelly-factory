@@ -169,6 +169,16 @@ export function bestGroup(g) {
   return fb;
 }
 
+// ホールド枠: 構えた枠が空なら盤面のピースを抜き取ってしまう。入っていれば盤面のピースと入れかえる
+export function holdTap(g, x, y) {
+  const p = at(g, x, y), i = g.holdArm; if (!p || p.off < -4 || i < 0) return false;
+  const h = g.hold[i]; g.holdArm = -1; g.idleT = 0; g.started = true;
+  if (!h) { g.hold[i] = { t: p.t, frozen: p.frozen }; g.grid[x][y] = null; g.emit('holdTake', { x: cellX(g, x), y: cellY(g, y), t: p.t, frozen: p.frozen }); collapse(g); }
+  else { g.hold[i] = { t: p.t, frozen: p.frozen }; p.t = h.t; p.frozen = h.frozen; p.pop = 1; g.emit('holdSwap', { x: cellX(g, x), y: cellY(g, y), t: p.t }); if (!hasMove(g)) shuffle(g); }
+  g.hintT = 0; g.stats.holds++;
+  return true;
+}
+
 export function growBoard(g) {
   if (g.cols < CFG.puzzle.maxCols) { g.cols++; const col = []; for (let y = 0; y < g.rows; y++) col.push(newPiece(g, true)); g.grid.push(col); }
   else { g.rows++; for (let x = 0; x < g.cols; x++) g.grid[x].unshift(newPiece(g, true)); }

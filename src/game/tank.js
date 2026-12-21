@@ -83,6 +83,52 @@ function releaseCur(g, cu, i) {
   if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; j.dead = false; g.jelly.push(j); }
 }
 
+// ---- ゼリーカップ（旧ジュースビン）: ゼリー受けからいちばん多い味を1杯分すくってストックし、合う客に渡す ----
+// すくうのは底に近い塊から（詰まりをほどく使い方もできる）。氷ゼリーがあればコップの3割まで一緒に入れる
+function takeFromTank(g, pred, amount) {
+  const pool = g.jelly.filter(pred).sort((a, b) => b.y - a.y);
+  let got = 0;
+  for (const j of pool) {
+    if (got >= amount - 1e-6) break;
+    const a = Math.min(j.vol, amount - got); j.vol -= a; got += a;
+    if (j.vol <= 1e-3) j.dead = true;
+  }
+  g.jelly = g.jelly.filter(j => !j.dead);
+  return got;
+}
+export function fillStock(g, k) {
+  if (k < 0 || k >= g.stocks.length || g.stocks[k]) return false;
+  const P = CFG.cup, { v, ice } = tankVolBy(g);
+  let top = 0; for (let t = 1; t < 5; t++) if (v[t] > v[top]) top = t;
+  const iceTake = Math.min(ice, CFG.stock.ice * P.size), need = P.size - iceTake;
+  if (v[top] < need - 1e-6) { g.emit('fail', {}); g.emit('stockShort', { k }); return false; }
+  takeFromTank(g, j => !j.ice && j.t === top, need);
+  const gotIce = iceTake > 0 ? takeFromTank(g, j => j.ice, iceTake) : 0;
+  const mix = [0, 0, 0, 0, 0]; mix[top] = need;
+  g.stocks[k] = { t: top, vol: need + gotIce, mix, ice: gotIce, cur: null };
+  g.stats.stockFills++;
+  g.emit('stockFill', { k, t: top, ice: gotIce });
+  return true;
+}
+// 選んだカップを客 i に渡す。客のコップに途中まで入っていた分はゼリー受けに戻す
+export function giveStock(g, k, i) {
+  const st = g.stocks[k], cu = g.cust[i];
+  if (!st || !cu || cu.st !== 'wait' || !cu.want.includes(st.t)) { g.emit('fail', {}); return false; }
+  releaseCur(g, cu, i);
+  const n = g.L.nozzle(i);
+  for (let t = 0; t < 5; t++) if (cu.cup.mix[t] > 1e-3) returnJelly(g, t, false, cu.cup.mix[t], n.x, n.y);
+  if (cu.cup.ice > 1e-3) returnJelly(g, 0, true, cu.cup.ice, n.x, n.y);
+  cu.cup = { vol: st.vol, mix: st.mix.slice(), ice: st.ice, cur: null };
+  g.stocks[k] = null; g.stockSel = -1;
+  g.stats.stockGives++;
+  sell(g, i);
+  return true;
+}
+function returnJelly(g, t, ice, vol, x, y) {
+  const r = jellyR(g, vol);
+  g.jelly.push({ id: nextId++, t, ice, vol, r, x: clamp(x, g.L.tx0 + r, g.L.tx1 - r), y: y - r - 2, vx: g.rng.range(-30, 30), vy: -90, born: 0, wob: 0, wobV: 0, landed: true, dead: false });
+}
+
 export function stepCustomers(g, dt) {
   const C = CFG.cust;
   for (let i = 0; i < g.cust.length; i++) {

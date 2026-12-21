@@ -1,0 +1,213 @@
+// ゼリー受け（タンク）と客の吸引コップ。
+// ゼリーは味ごとに混ざらず、軽い疑似物理（円＋ばね減衰）で積もる。各席の吸い込み口はタンクの底にあり、
+// 待っている客のコップが「欲しい味」のゼリーだけを引き寄せて吸う。違う味は弱くどかすだけ。
+// 底にたまった味が誰にも欲しがられないと吸い込み口がふさがれる＝作りすぎ・偏りが詰まりになる。
+import { CFG, FRUITS } from './config.js';
+import { clamp } from './rng.js';
+import { nTypes } from './puzzle.js';
+
+let nextId = 1;
+export const jellyR = (g, vol) => Math.max(4, CFG.tank.radius * Math.sqrt(vol) * Math.sqrt(Math.max(0.5, CFG.tank.cap / g.S.cap)));
+
+export function spawnJelly(g, t, ice, vol, x) {
+  const L = g.L, r = jellyR(g, vol);
+  g.jelly.push({
+    id: nextId++, t, ice, vol, r, x: clamp(x, L.tx0 + r, L.jarR - r), y: L.ty0 - r * 0.5,
+    vx: g.rng.range(-20, 20), vy: CFG.tank.spawnVy, born: 0,
+    wob: 0, wobV: 0, landed: false, dead: false,
+  });
+}
+
+export function tankFlavorVol(g) { let v = 0; for (const j of g.jelly) if (!j.ice) v += j.vol; return v; }
+export function tankVolBy(g) {
+  const v = [0, 0, 0, 0, 0]; let ice = 0;
+  for (const j of g.jelly) { if (j.ice) ice += j.vol; else v[j.t] += j.vol; }
+  return { v, ice };
+}
+
+// ---- 客 ----
+export function newCust(g) {
+  const C = CFG.cust, nt = nTypes(g);
+  let first;
+  const fill = clamp((tankFlavorVol(g) / g.S.cap - 0.5) / 0.4, 0, 1);
+  if (g.rng.next() < C.wantBias + (C.wantBiasFull - C.wantBias) * fill) { // タンクにある味を欲しがる（重みつき）
+    const { v } = tankVolBy(g); let tot = 0; for (let t = 0; t < nt; t++) tot += v[t];
+    if (tot > 0.2) { let r = g.rng.next() * tot; first = 0; for (let t = 0; t < nt; t++) { r -= v[t]; if (r <= 0) { first = t; break; } } }
+  }
+  if (first === undefined) first = g.rng.int(nt);
+  const want = [first];
+  if (g.day >= C.twoFrom && g.rng.next() < C.twoRate) { let t; do { t = g.rng.int(nt); } while (t === first); want.push(t); }
+  const p = (C.patience - Math.min(C.patienceDayMax, g.day)) * g.S.patience;
+  return { want, p, mp: p, st: 'in', t: 0, look: g.rng.int(1 << 20), boost: 0, cup: { vol: 0, mix: [0, 0, 0, 0, 0], ice: 0, cur: null } };
+}
+
+const cupMul = (g, cu) => {
+  const P = CFG.cup, pump = 1 + P.pumpStep * g.S.pump, b = cu.boost > 0;
+  return { pull: P.pull * pump * (b ? P.boostPull : 1), range: P.range * Math.sqrt(pump) * (b ? P.boostRange : 1), rate: P.rate * pump * (b ? P.boostRate : 1) };
+};
+const iceRoom = cu => CFG.cup.iceAccept * CFG.cup.size - cu.cup.ice;
+const accepts = (cu, j) => (j.ice ? iceRoom(cu) > 1e-4 : cu.want.includes(j.t)) && cu.cup.vol < CFG.cup.size - 1e-4;
+
+export function boostCust(g, i) {
+  const cu = g.cust[i]; if (!cu || cu.st !== 'wait') return false;
+  cu.boost = CFG.cup.boostDur; g.stats.boosts++;
+  g.emit('boost', { i, x: g.L.seatX(i) });
+  return true;
+}
+
+const comboLive = g => g.pt - g.lastSale <= CFG.price.comboWin;
+export const comboMult = g => 1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * (comboLive(g) ? g.combo + 1 : 0));
+export const iceTier = r => (r >= 0.2 && r <= 0.4 ? 2 : r >= 0.08 && r <= 0.5 ? 1 : r > 0.5 ? -1 : 0);
+export function priceOf(g, cup) {
+  const P = CFG.price, tier = iceTier(cup.ice / CFG.cup.size);
+  const im = tier === 2 ? g.S.ice : tier === 1 ? P.iceNear : tier === -1 ? P.iceOver : 1;
+  return { tier, price: Math.max(1, Math.round(P.base * (1 + P.dayGrow * (g.day - 1)) * g.S.price * im * comboMult(g))) };
+}
+
+function sell(g, i) {
+  const cu = g.cust[i], q = priceOf(g, cu.cup);
+  g.combo = comboLive(g) ? g.combo + 1 : 0; g.lastSale = g.pt;
+  g.cups++; g.dayCups++;
+  const wasMet = g.earned >= g.quota;
+  g.coins += q.price; g.earned += q.price; g.score += q.price * 10 + (q.tier === 2 ? 50 : 0);
+  cu.st = 'serve'; cu.t = 0;
+  g.stats.sales++; g.stats.soldVol += cu.cup.vol;
+  g.emit('sale', { i, x: g.L.seatX(i), price: q.price, tier: q.tier, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
+  if (!wasMet && g.earned >= g.quota) g.emit('quota');
+}
+
+function releaseCur(g, cu, i) {
+  const j = cu.cup.cur; if (!j) return;
+  cu.cup.cur = null;
+  if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; g.jelly.push(j); }
+}
+
+export function stepCustomers(g, dt) {
+  const C = CFG.cust;
+  for (let i = 0; i < g.cust.length; i++) {
+    const cu = g.cust[i];
+    if (!cu) {
+      g.custCd[i] -= dt;
+      if (g.custCd[i] <= 0 && g.state === 'play') { g.cust[i] = newCust(g); g.emit('custIn', { i, x: g.L.seatX(i) }); }
+      continue;
+    }
+    cu.t += dt; if (cu.boost > 0) cu.boost -= dt;
+    if (cu.st === 'in') { if (cu.t > 0.4) { cu.st = 'wait'; cu.t = 0; } }
+    else if (cu.st === 'wait') {
+      cu.p -= dt;
+      if (cu.p <= 0) {
+        releaseCur(g, cu, i);
+        cu.st = 'leave'; cu.t = 0; cu.sad = true;
+        g.stats.left++; g.stats.lostVol += cu.cup.vol;
+        if (C.partialPay > 0 && cu.cup.vol > 0) {
+          const pay = Math.round(priceOf(g, cu.cup).price * C.partialPay * cu.cup.vol / CFG.cup.size);
+          g.coins += pay; g.earned += pay;
+        }
+        g.emit('leave', { i, x: g.L.seatX(i) });
+      }
+    } else if (cu.st === 'serve') { if (cu.t > 1.15) { cu.st = 'leave'; cu.t = 0; } }
+    else if (cu.t > 0.5) {
+      g.cust[i] = null;
+      g.custCd[i] = g.rng.range(C.gap[0], C.gap[1]) / (1 + C.gapDay * g.day) * g.S.cust * (g.fest ? CFG.festCust : 1);
+    }
+  }
+}
+
+// ---- タンクの物理と吸引 ----
+function tankPhys(g, dt) {
+  const T = CFG.tank, P = CFG.cup, L = g.L, J = g.jelly;
+  const damp = Math.exp(-T.damp * dt);
+  for (const j of J) j.pulled = false;
+  // 吸引力
+  for (let i = 0; i < g.cust.length; i++) {
+    const cu = g.cust[i]; if (!cu || cu.st !== 'wait' || cu.cup.vol >= P.size - 1e-4) continue;
+    const n = L.nozzle(i), m = cupMul(g, cu);
+    for (const j of J) {
+      const dx = n.x - j.x, dy = n.y - j.y, d = Math.hypot(dx, dy) || 1;
+      if (accepts(cu, j)) {
+        if (d > m.range) continue;
+        const a = m.pull * (1 - d / m.range) * (j.ice ? P.iceMul : 1);
+        j.vx += dx / d * a * dt; j.vy += dy / d * a * dt; j.pulled = true;
+      } else if (d < j.r + P.catch + 10) { // 違う味は吸い込み口から少しどかす
+        j.vx += (j.x >= n.x ? 1 : -1) * P.repel * dt; j.vy -= P.repel * 0.3 * dt;
+      }
+    }
+  }
+  for (const j of J) {
+    j.born += dt;
+    j.vy += T.gravity * dt; j.vx *= damp; j.vy *= damp;
+    j.x += j.vx * dt; j.y += j.vy * dt;
+    if (j.x < L.tx0 + j.r) { j.x = L.tx0 + j.r; if (j.vx < 0) j.vx *= -0.2; }
+    if (j.x > L.tx1 - j.r) { j.x = L.tx1 - j.r; if (j.vx > 0) j.vx *= -0.2; }
+    if (j.y > L.ty1 - j.r) {
+      j.y = L.ty1 - j.r;
+      if (j.vy > 0) { if (!j.landed && j.vy > 60) { j.wobV -= j.vy * 0.05; g.emit('jellyLand', { x: j.x, y: j.y, t: j.t, ice: j.ice, vol: j.vol }); } j.landed = true; j.vy *= -0.15; }
+      j.vx *= 0.96;
+    }
+  }
+  const n = J.length;
+  for (let a = 0; a < n; a++) {
+    const A = J[a];
+    for (let b = a + 1; b < n; b++) {
+      const B = J[b], dx = B.x - A.x, dy = B.y - A.y, m = A.r + B.r;
+      if (dx > m || dx < -m || dy > m || dy < -m) continue;
+      const d2 = dx * dx + dy * dy; if (d2 >= m * m || d2 < 1e-6) continue;
+      const k = A.pulled !== B.pulled ? P.slip : 1; // 吸われているゼリーは、ほかのゼリーの間をぬるっとすり抜ける
+      const d = Math.sqrt(d2), ux = dx / d, uy = dy / d, ov = (m - d) * 0.85 * k, ma = A.r * A.r, mb = B.r * B.r, ts = ma + mb;
+      A.x -= ux * ov * mb / ts; A.y -= uy * ov * mb / ts; B.x += ux * ov * ma / ts; B.y += uy * ov * ma / ts;
+      const vn = (B.vx - A.vx) * ux + (B.vy - A.vy) * uy;
+      if (vn < 0) {
+        const im = -1.1 * k * vn / (1 / ma + 1 / mb);
+        A.vx -= im * ux / ma; A.vy -= im * uy / ma; B.vx += im * ux / mb; B.vy += im * uy / mb;
+        if (!A.landed && uy > 0.5 && -vn > 60) { A.landed = true; A.wobV -= -vn * 0.04; }
+        if (!B.landed && uy < -0.5 && -vn > 60) { B.landed = true; B.wobV -= -vn * 0.04; }
+      }
+    }
+  }
+}
+
+export function stepTank(g, dt) {
+  const P = CFG.cup, L = g.L;
+  tankPhys(g, dt / 2); tankPhys(g, dt / 2);
+  // ぷるぷる（見た目用のばね。描画側はこの値を使っても自前で計算してもよい）
+  for (const j of g.jelly) { j.wobV += (-j.wob * 260 - j.wobV * 9) * dt; j.wob += j.wobV * dt; }
+  // 吸い込み口に届いたゼリーをつかまえる
+  for (let i = 0; i < g.cust.length; i++) {
+    const cu = g.cust[i]; if (!cu || cu.st !== 'wait' || cu.cup.cur || cu.cup.vol >= P.size - 1e-4) continue;
+    const n = L.nozzle(i); let best = null, bd = 1e9;
+    for (const j of g.jelly) {
+      if (j.dead || !accepts(cu, j)) continue;
+      const d = Math.hypot(n.x - j.x, n.y - j.y);
+      if (d < j.r + P.catch * (cu.boost > 0 ? 1.6 : 1) && d < bd) { bd = d; best = j; }
+    }
+    if (best) {
+      best.dead = true; best.suck = i; cu.cup.cur = best;
+      g.emit('suckStart', { i, x: n.x, y: n.y, t: best.t, ice: best.ice, vol: best.vol, jx: best.x, jy: best.y });
+    }
+  }
+  g.jelly = g.jelly.filter(j => !j.dead);
+  // 吸い込み（少しずつ）
+  for (let i = 0; i < g.cust.length; i++) {
+    const cu = g.cust[i]; if (!cu || cu.st !== 'wait') continue;
+    const j = cu.cup.cur; if (!j) continue;
+    const m = cupMul(g, cu), room = P.size - cu.cup.vol;
+    let amt = Math.min(j.vol, m.rate * dt, room);
+    if (j.ice) amt = Math.min(amt, Math.max(0, iceRoom(cu)));
+    j.vol -= amt; cu.cup.vol += amt;
+    if (j.ice) cu.cup.ice += amt; else cu.cup.mix[j.t] += amt;
+    j.r = jellyR(g, Math.max(j.vol, 0.01));
+    if (j.vol <= 1e-3) { cu.cup.cur = null; g.emit('suckEnd', { i, x: L.seatX(i), t: j.t, ice: j.ice }); }
+    else if (amt <= 1e-6) releaseCur(g, cu, i); // 氷の上限に達した等
+    if (cu.cup.vol >= P.size - 1e-4) { releaseCur(g, cu, i); sell(g, i); }
+  }
+  // 氷ゼリーがたまりすぎたら古いものから溶ける
+  let ni = 0; for (const j of g.jelly) if (j.ice) ni++;
+  if (ni > CFG.tank.iceMax) {
+    const ices = g.jelly.filter(j => j.ice).sort((a, b) => b.born - a.born);
+    for (let k = CFG.tank.iceMax; k < ices.length; k++) { ices[k].dead = true; g.stats.iceMelt += ices[k].vol; g.emit('melt', { x: ices[k].x, y: ices[k].y }); }
+    g.jelly = g.jelly.filter(j => !j.dead);
+  }
+  for (const j of g.jelly) j.r = jellyR(g, j.vol);
+}
+
+export const fruitName = t => FRUITS[t].name;

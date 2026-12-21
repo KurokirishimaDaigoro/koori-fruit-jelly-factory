@@ -1,0 +1,42 @@
+開店: {"day":1,"st":"play","time":75,"earned":0,"quota":63,"coins":0,"cost":40,"fest":false,"ease":0,"cleared":false,"pending":null,"modal":"","tut":0,"tip":"光っている同じフルーツをタップ！","hold":-1,"stock":-1,"cups":0,"rank":"はじめての屋台","slots":",,,2,","cust":0,"jelly":0}
+DAY 1 開始 quota=63 fest=false ease=0 coins=0 slots=[,,,2,] tip=光っている同じフルーツをタップ！
+  ガチャ 1回目: カッターカット系
+  「カッター」をスロット0へ
+  ガチャ 2回目: 呼び込みベルお店系
+  ガチャ 3回目: ターボモーターミキサー系
+  ガチャ 4回目: まちあいベンチお店系
+DAY 1 クリア earned=304/63 cups=38 rank=路地裏の人気屋台 coins=54
+  ごほうび候補 ヒントルーペパズル系 / パワーブレードミキサー系 / 大型ゼリー受けミキサー系 → ヒントルーペパズル系
+DAY 2 開始 quota=125 fest=false ease=0 coins=54 slots=[2,,,2,] tip=凍ったピースは となりでマッチすると解凍 タップすると氷のまま工場へ。霜は広がる！
+  開店のひとこと: フルーツのかたさ ×1.15
+  ポーズ: 59.4 → 59.4（止まっている） → つづける → 57.8
+  ガチャ 5回目: シリーズ磁石
+  ガチャ 6回目: 大型ゼリー受けミキサー系出やすさ×1.5
+DAY 2 クリア earned=207/125 cups=62 rank=路地裏の人気屋台 coins=46
+  ごほうび候補 吸引ポンプお店系出やすさ×2.0 / シリーズ磁石 / カッターカット系出やすさ×1.5 → 吸引ポンプお店系出やすさ×2.0
+DAY 3 開始 quota=226 fest=true ease=0 coins=46 slots=[2,,,2,] tip=-
+  開店のひとこと: お客さんがどんどん来る！クリアでボーナス
+DAY 3 未達 earned=116/226
+  もう一度
+  ガチャ 7回目: 増設レールカット系出やすさ×1.5
+  ガチャ 8回目: 呼び込みベルお店系出やすさ×2.5
+  ガチャ 9回目: アイスグラスお店系出やすさ×3.0
+  ガチャ 10回目: トリプルカッターカット系出やすさ×2.0
+  「トリプルカッター」を売る
+DAY 3 クリア earned=532/192 cups=120 rank=商店街の名物店 coins=134
+  ごほうび候補 シリーズ磁石 / トリプルカッターカット系出やすさ×2.5 / ネオン看板お店系出やすさ×3.0 → シリーズ磁石
+DAY 4 開始 quota=233 fest=false ease=0 coins=134 slots=[2,,,,2,] tip=新しいフルーツ「レモン」が登場！
+  開店のひとこと: 今日はゆったり営業（ノルマひかえめ）
+  ガチャ 11回目: 高速ベルトミキサー系出やすさ×3.0
+  ガチャ 12回目: ネオン看板お店系出やすさ×5.0
+  ガチャ 13回目: 吸引ポンプお店系出やすさ×5.0
+DAY 4 クリア earned=525/233 cups=160 rank=商店街の名物店 coins=44
+  ごほうび候補 ゼリーカップお店系出やすさ×5.0 / 増設レールカット系出やすさ×4.0 / トリプルカッターカット系出やすさ×4.0 → ゼリーカップお店系出やすさ×5.0
+DAY 5 開始 quota=338 fest=false ease=0 coins=56 slots=[2,,,,2,] tip=-
+  開店のひとこと: フルーツのかたさ ×1.60
+DAY 5 未達 earned=155/338
+DAY 1 からはじめる
+DAY 1 開始 quota=63 fest=false ease=0 coins=0 slots=[,,,2,] tip=-
+再スタート後の DAY 1: {"day":1,"st":"play","time":75,"earned":0,"quota":63,"coins":0,"cost":40,"fest":false,"ease":0,"cleared":false,"pending":null,"modal":"","tut":3,"tip":null,"hold":-1,"stock":-1,"cups":0,"rank":"はじめての屋台","slots":",,,2,","cust":1,"jelly":0}
+おわり: {"day":1,"st":"play","time":75,"earned":0,"quota":63,"coins":0,"cost":40,"fest":false,"ease":0,"cleared":false,"pending":null,"modal":"","tut":3,"tip":null,"hold":-1,"stock":-1,"cups":0,"rank":"はじめての屋台","slots":",,,2,","cust":1,"jelly":0}
+errors: none

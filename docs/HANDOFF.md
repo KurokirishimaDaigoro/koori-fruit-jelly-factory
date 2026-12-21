@@ -1,6 +1,6 @@
 # 申し送りメモ（Opus → Codex）
 
-最終更新: 2026-12-21 Opus（まねきねこ・チュートリアルの吹き出し）
+最終更新: 2026-12-21 Opus（通しプレイ検証・「維持する要素」の突き合わせ）
 
 ## ファイル所有
 
@@ -10,6 +10,7 @@
 | `src/game/config.js` | Opus | **数値はすべてここ**（ノルマ、硬度、価格、吸引速度…） |
 | `tools/bot.mjs` | Opus | バランス検証ボット（ブラウザ不要） |
 | `tools/shot.mjs` | Opus | プレイ確認用スクリーンショット（Codex が tests/ に移してもよい） |
+| `tools/walk.mjs` | Opus | 実ブラウザで DAY1 から複数日を通しで遊ぶ（本物のクリックで、ガチャ・配置・売却・ごほうび・ポーズ・未達→リトライ・DAY1から、を踏む）。tests/ の土台にしてよい |
 | `SPEC.md` | Opus | 仕様 |
 | `src/render/` | **Codex**（初版は Opus の仮実装） | Canvas 2D 描画・演出粒子 |
 | `src/audio/` | **Codex**（初版は Opus の仮実装） | WebAudio 合成音 |
@@ -39,7 +40,7 @@
 | `boost` | i, x | 客タップの吸引ブースト |
 | `custIn` / `leave` | i, x | 来店／待ちきれず帰る |
 | `full` / `fail` | — | 工場がいっぱい／マッチ不成立 |
-| `quota` / `last10` / `tick` / `dayStart` / `dayEnd` | met, s, day, fest, retry, cleared | 進行 |
+| `quota` / `last10` / `tick` / `dayStart` / `dayEnd` | met, s, day, fest, retry, note, cleared | 進行。`tick` は残り9〜1秒（10秒は `last10` が鳴る）。`dayStart.note` は2日目からの開店のひとこと（おまつり／ゆったり営業／かたさ、リトライ時は null） |
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
 | `stockFill` / `stockSel` / `stockShort` | k, t, ice | ゼリーカップ（渡したときは `sale`） |
@@ -60,10 +61,44 @@
 3. 客の見た目、コップの満ち方、ブーストの手触り。
 4. 音: `jellyLand`（ぷるん）と `suckStart`（ちゅるっ）は仮の合成。元ゲームの ASMR 方針（ペンタトニック・定位・ダッキング）で詰める。
 5. 描画性能（スマホ60fps）。工場とゼリー受けの衝突判定は今 O(n²)（src/game 側、必要なら Opus が空間ハッシュ化する）。
-6. tests/: `tools/bot.mjs` を短く回すスモークテスト、ブラウザでエラーなく1日回るテスト。
+6. tests/: `tools/bot.mjs` を短く回すスモークテスト、ブラウザでエラーなく1日回るテスト（`tools/walk.mjs` が実クリックで複数日を回すので土台にできる）。
+7. 仮版で抜けている元ゲームの演出: 残り10秒で未達のときのサイレン（`dayEnd` で止める）、クリア時の拍手と紙吹雪（`dayEnd.cleared`）、コイン不足でガチャを押したときのボタンのゆれ（今は `fail` の音だけ）。
 
-## まだ無いもの（Opus 側の予定）
+## 仮UIの場所（Codex が作り直すときの入口）
 
-- まねきねこ: `g.neko = { combo, boost(0〜0.35), wave(手をふる 1→0) }`、位置とタップ範囲は `g.L.neko`。絵は仮（render の drawNeko）
-- チュートリアル: `g.tip = { s, y, t }` を読むだけで吹き出しを描ける（仮の吹き出しは render の drawFx）。`g.tut` 0〜3
-- ホールド枠・ゼリーカップは HUD 下の DOM ボタン列（`#toolRow`）で仮置き。見た目は Codex 側で自由に（`g.hold` `g.holdArm` `g.stocks` `g.stockSel` を読む／`g.armHold(i)` `g.tapStock(k)` を呼ぶ）
+ゲーム側の機能はそろっていて、見た目だけ仮のもの。どれも `g` を読む／公開メソッドを呼ぶだけで作り直せる。
+
+| もの | 今の仮実装 | 読む状態・呼ぶもの |
+|---|---|---|
+| まねきねこ | render `drawNeko`（お店の右下） | `g.neko = { combo, boost(0〜0.35), wave(手をふる 1→0) }`、位置とタップ範囲 `g.L.neko`、タップ `g.nekoTap()` |
+| チュートリアル・ワンショットの吹き出し | render `drawFx` の末尾 | `g.tip = { s, y, t }`、`g.tut` 0〜3 |
+| ホールド枠・ゼリーカップ | HUD 下の DOM ボタン列 `#toolRow`（main.js `renderTools`） | `g.hold` `g.holdArm` `g.stocks` `g.stockSel`、`g.armHold(i)` `g.tapStock(k)`、カップ選択中は `g.tapCustomer(i)` が渡す |
+| 店ランク | 結果・ポーズのモーダル（main.js `rankHTML`） | `g.rankName()` `g.rankNext()` |
+| カッターの配置 | `#placeBar`（main.js `placeBar`）＋キャンバスのスロットをタップ | `g.pending`、`g.placePending(i)` `g.sellPending()` |
+| 開店のひとこと | render `onEvents` の `dayStart`（文字を2.6秒） | `dayStart.note` |
+| タイトル・ポーズ・結果・ガチャ | `#modal`（main.js） | `g.choices` `g.chooseReward(i)` `g.retryDay()` `g.buyGacha()` `g.takePart(p)` |
+
+## 「維持する要素」の突き合わせ（SPEC.md、2026-12-21 Opus 確認）
+
+元ゲーム『改』のコードと見比べて確認した。**ゲーム側（src/game）はすべてあり**。仮版の描画・音で抜けている演出は下の「Codex にお願いしたいこと」に足した。
+
+| 要素 | ゲーム側 | 描画・音（仮版） |
+|---|---|---|
+| 3個以上タップ消し・5種・実体化して工場へ | あり（`puzzle.js`） | あり |
+| 凍結 DAY2〜・隣マッチで解凍・直接タップで氷のまま・霜・まとめ消し5個（おまけ＋全解凍） | あり | あり |
+| 盤面 7×4 → 8列 → 9列 → 5行、ヒント 6秒黄色／凍結のみ12秒水色 | あり（`growBoard`、`hintDelay`） | あり |
+| ベルト＋カッター 初期5か所→最大8か所、手動カット、HP、硬度 +15%/日 | あり | あり |
+| 凍ったフルーツ→氷、氷は「いっぱい」に数えない、40個超で古い順に溶ける | あり（工場・ゼリー受けとも） | あり |
+| 客: Tシャツ、待ちゲージ、帰る、増席で最大5人 | あり | あり |
+| ノルマ（改の新ノルマ）・リトライ -15%（最大 -45%） | あり | あり |
+| ごほうび3択・ガチャ・系統・シリーズ磁石 | あり | あり |
+| ペンタトニック（ド・レ・ミ・ソ・ラ）・定位・ダッキング | — | あり（仮の合成） |
+| ヒットストップ・ヒットマーク・画面ゆれ | あり（`g.stop`、`slice` の kick） | あり |
+| 残り10秒演出（達成済みなら穏やか） | あり（`last10.met`、`tick.met`） | 文字と秒読みはあり。**未達のサイレンが無い** |
+| 「そこまで」（終了の一拍） | あり（`closing` 0.9秒、吹き出しと選択中の枠を片づける） | 文字とゆれはあり。**クリア時の拍手と紙吹雪が無い** |
+| まねきねこ | あり | 仮 |
+| 3日ごとのおまつり／ゆったり営業 | あり（ノルマの波、おまつりは来客が速く、クリアでボーナス。開店のひとこと `dayStart.note`） | 仮（文字のみ） |
+| 店ランク・ポーズメニュー | あり | 仮（モーダル） |
+
+この確認で直したゲーム側の抜け（元ゲームに合わせた）: 開店のひとこと、終了時に吹き出しとホールド／カップの選択を片づける、オートピッカーはホールド選択中は待つ、秒読みの `tick` は9秒から（10秒は `last10` と重なっていた）。
+

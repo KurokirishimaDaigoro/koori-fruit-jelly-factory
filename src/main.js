@@ -53,18 +53,19 @@ function showMenu() {
   $('mGo').onclick = () => closeModal();
 }
 function showResult() {
+  if (g.cleared && !g.choices) return; // ごほうびは選択ずみ（カッターの置き場所を選んでいる途中など）
   if (g.cleared) {
     openModal(`<h2>DAY ${g.day} クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>
       <p>ごほうびのパーツを1つ選べます</p><div class="parts">${g.choices.map((p, i) => partHTML(p, 'button', i)).join('')}</div>`);
-    $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); resultShown = false; g.chooseReward(+b.dataset.i); placeBar(); });
+    $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
     openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
       <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
       <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
-    $('mRetry').onclick = () => { closeModal(); resultShown = false; g.retryDay(); };
-    $('mRe').onclick = () => { closeModal(); resultShown = false; g = new Game(); g.start(); };
+    $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
+    $('mRe').onclick = () => { closeModal(); g = new Game(); g.start(); };
   }
 }
 function showGacha(p) {
@@ -132,7 +133,9 @@ function frame(ts) {
   if (!modalOpen) { acc += dt; let n = 0; while (acc >= STEP && n < 4) { g.step(STEP); acc -= STEP; n++; } if (n === 4) acc = 0; }
   const evs = g.drainEvents(); R.onEvents(g, evs); A.onEvents(evs);
   R.update(dt); R.draw(g);
-  if (g.state === 'result' && !resultShown && !modalOpen) { resultShown = true; showResult(); }
+  // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない
+  if (g.state !== 'result') resultShown = false;
+  else if (!resultShown && !modalOpen && !g.pending) { resultShown = true; showResult(); }
   hudT -= dt; if (hudT <= 0) { hud(); hudT = 0.1; }
   requestAnimationFrame(frame);
 }

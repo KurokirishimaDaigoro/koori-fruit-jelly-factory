@@ -26,11 +26,21 @@ node tools/bot.mjs --days 12 --seeds 16
 node tools/bot.mjs --profile normal --set price.base=7 --set quota.a=60
 ```
 
-### プレイ確認のスクリーンショット
+### プレイ確認（実ブラウザ、上のサーバーを起動しておく）
 
 ```bash
 node tools/shot.mjs shots
 ```
+
+```bash
+node tools/walk.mjs walk --days 7
+```
+
+```bash
+node tools/savecheck.mjs savecheck
+```
+
+`shot.mjs` は1日のスクリーンショット、`walk.mjs` は複数日の通し（ガチャ・配置・リトライ・DAY1から）、`savecheck.mjs` は保存まわりの境界ケース。
 
 ## フォルダ
 

@@ -37,7 +37,7 @@ const PROFILES = {
   good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true },
 };
 // ごほうびの好み（左ほど優先）
-const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint'];
+const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'stock', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint', 'hold'];
 
 function placeCutter(g) {
   let best = -1, bv = 99;
@@ -53,7 +53,7 @@ function randomGroup(g) {
 }
 
 function playDay(g, P, brain) {
-  let tapT = 0.5, boostT = 1, cutT = 1;
+  let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2;
   while (g.state === 'play' || g.state === 'closing') {
     if (g.state === 'play') {
       tapT -= STEP;
@@ -92,6 +92,16 @@ function playDay(g, P, brain) {
           cutT = P.cut * brain.rng.range(0.7, 1.3);
           let tb = null; for (const b of g.bodies) if (!b.ice && b.frac >= 0.5 && (!tb || b.frac > tb.frac)) tb = b;
           if (tb) g.cut(tb.x, tb.y, tb.x, tb.y, null);
+        }
+      }
+      if (P.boost && g.stocks.length) { // ゼリーカップ: たまってきたらすくい、合う客がいれば渡す（客タップできる腕前だけ）
+        stockT -= STEP;
+        if (stockT <= 0) {
+          stockT = 1.5;
+          const k = g.stocks.findIndex(s => s);
+          const i = k < 0 ? -1 : g.cust.findIndex(cu => cu && cu.st === 'wait' && cu.cup.vol < 1 && cu.want.includes(g.stocks[k].t));
+          if (i >= 0) { g.tapStock(k); g.tapCustomer(i); }
+          else { const e = g.stocks.findIndex(s => !s); if (e >= 0 && TK.tankFlavorVol(g) / g.S.cap > 0.55) g.tapStock(e); }
         }
       }
       if (P.gacha && g.coins >= g.gachaCost + 10 && g.time > 5) { const p = g.buyGacha(); if (p) take(g, p); }

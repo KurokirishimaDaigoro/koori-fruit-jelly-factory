@@ -14,7 +14,7 @@
 python3 -m http.server 8080
 ```
 
-ブラウザで http://localhost:8080/ を開く。`?seed=123` で盤面を固定、`?autostart` でタイトルを飛ばす、`#debug` でポーズメニューにデバッグボタン。
+ブラウザで http://localhost:8080/ を開く。`?seed=123` で盤面を固定、`?autostart` でタイトルを飛ばす、`?speed=4` で早送り（確認用）、`?notut` でチュートリアルなし、`#debug` でポーズメニューにデバッグボタン。
 
 ### バランス検証ボット（ブラウザ不要）
 

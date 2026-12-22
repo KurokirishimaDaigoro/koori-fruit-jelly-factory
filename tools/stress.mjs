@@ -4,14 +4,14 @@
 //   - 例外が出ない／位置と速度が有限で画面の中
 //   - ゼリーの量が合う: 開店時の在庫 + 今日つくった量 = 今の在庫（受け・コップ・吸い込み中・カップ）+ 売った + 帰った客の分 + 溶けた氷
 //   - 詰み: 客が待っているのに30秒以上1杯も売れない区間（原因の調査用に状態を出す）
-//   node tools/stress.mjs [--seeds 24] [--from 6] [--days 6] [--parts max|random|none]
+//   node tools/stress.mjs [--seeds 24] [--first 1] [--from 6] [--days 6] [--parts max|random|none]   （--first で何番目のシードから。並列に分けるとき）
 import { CFG, PARTS } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
 import { makeRng } from '../src/game/rng.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : d);
-const SEEDS = +opt('seeds', 24), FROM = +opt('from', 6), DAYS = +opt('days', 6), MODE = opt('parts', 'random');
+const FIRST = +opt('first', 1), SEEDS = +opt('seeds', 24), FROM = +opt('from', 6), DAYS = +opt('days', 6), MODE = opt('parts', 'random');
 
 const stockVol = g => g.stocks.reduce((a, s) => a + (s ? s.vol : 0), 0);
 const cupVol = g => g.cust.reduce((a, c) => a + (c && (c.st === 'in' || c.st === 'wait') ? c.cup.vol + (c.cup.cur ? c.cup.cur.vol : 0) : 0), 0); // 売れた・帰った客のコップは soldVol / lostVol に入っている
@@ -37,7 +37,7 @@ function giveParts(g, rng) {
 
 const problems = [], stalls = [];
 let steps = 0, sales = 0;
-for (let s = 1; s <= SEEDS; s++) {
+for (let s = FIRST; s < FIRST + SEEDS; s++) {
   const seed = s * 104729, g = new Game(seed), rng = makeRng(seed ^ 0x5bd1e995);
   g.start();
   const parts = giveParts(g, rng);
@@ -65,8 +65,9 @@ for (let s = 1; s <= SEEDS; s++) {
       if (g.stats.sales > prevSales) { lastSale = g.time; sales += g.stats.sales - prevSales; }
       if (g.state === 'play') {
         const d = base + made(g) - inv(g) - out(g);
-        // 吸い込み途中で止まった 0.001 未満の残りは捨てる作り（releaseCur）なので、その誤差は許す
-        if (Math.abs(d) > 0.01) { fail('ゼリーの量が合わない', { diff: +d.toFixed(4) }); base -= d; }
+        // 吸い込み途中で止まった 0.001 未満の残りは捨てる作り（releaseCur・takeFromTank・giveStock）なので、その誤差は許す。
+        // 1杯ごとに少しずつたまるので、その日に売れた杯数ぶん（1杯 0.001）を足す
+        if (Math.abs(d) > 0.01 + 0.001 * g.stats.sales) { fail('ゼリーの量が合わない', { diff: +d.toFixed(4) }); base -= d; }
         for (const b of g.bodies) if (!fin(b) || b.x < -50 || b.x > 410 || b.y > 700) { fail('工場の物体が外へ', { x: b.x, y: b.y }); b.dead = true; break; }
         for (const j of g.jelly) if (!fin(j) || j.x < g.L.tx0 - 30 || j.x > g.L.tx1 + 30 || j.y > g.L.ty1 + 30) { fail('ゼリーが受けの外へ', { x: +j.x.toFixed(1), y: +j.y.toFixed(1) }); break; }
         if (g.jelly.length > 600) fail('ゼリーが多すぎる', { n: g.jelly.length });

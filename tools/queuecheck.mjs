@@ -15,9 +15,12 @@ await page.waitForFunction(() => globalThis.__kfj && !document.getElementById('m
 await page.evaluate(async () => {
   const PZ = await import('./src/game/puzzle.js');
   const cl = (x, y) => { const R = __kfj.R, r = R.cv.getBoundingClientRect(); return { x: r.left + R.ox + x * R.scale, y: r.top + R.oy + y * R.scale }; };
+  globalThis.__sirens = []; const A = __kfj.A || null;
+  const g0 = __kfj; const orig = g0.g.drainEvents.bind(g0.g);
+  g0.g.drainEvents = () => { const e = orig(); for (const x of e) if (x.type === 'siren') __sirens.push(x.level); return e; };
   globalThis.__q = {
     state() { const g = __kfj.g, m = document.getElementById('modal');
-      return { day: g.day, st: g.state, t: +g.time.toFixed(1), q: g.queue.length, cap: g.queueCap(), seated: g.cust.filter(Boolean).length, earned: g.earned, quota: g.quota,
+      return { day: g.day, st: g.state, t: +g.time.toFixed(1), q: g.queue.length, cap: g.queueCap(), lv: g.queueLevel(), seated: g.cust.filter(Boolean).length, earned: g.earned, quota: g.quota,
         warned: g.queueWarned, ovf: g.overflowed, arrivals: g.stats.arrivals, tip: g.tip && g.tip.s.replace(/\n/g, ' '), modal: m.hidden ? '' : (document.querySelector('#mCard h2') || {}).textContent }; },
     cell() { const g = __kfj.g, b = PZ.bestGroup(g); if (!b) return null; return cl(PZ.cellX(g, b.x), PZ.cellY(g, b.y)); },
     cust() { const g = __kfj.g, L = g.L; const i = g.cust.findIndex(c => c && c.st === 'wait' && c.cup.cur); return i < 0 ? null : cl(L.seatX(i), L.cy + 40); },
@@ -44,17 +47,26 @@ await page.waitForFunction(() => __kfj.g.state === 'play' && document.getElement
 say('DAY9 開店 ' + JSON.stringify(await S()));
 await play(12); say('DAY9 遊んでいる ' + JSON.stringify(await S()));
 say('— 手を止める —');
-let shotN = 0;
-for (let i = 0; i < 400; i++) { const s = await S();
-  if (s.q >= 2 && shotN === 0) { shotN = 1; await page.screenshot({ path: OUT + '/queue-2-growing.png' }); say('伸びている ' + JSON.stringify(s)); }
-  if (s.warned) { await page.waitForTimeout(200); await page.screenshot({ path: OUT + '/queue-3-warn.png' }); say('警告 ' + JSON.stringify(await S())); break; }
-  await page.waitForTimeout(200); }
+// 手を止めて、行列が伸びる様子を段階ごとに撮る（2列・警告・4列＝危険）
+const marks = [
+  [s => s.q >= 6, 'queue-2-rows2', '2列目まで'],
+  [s => s.lv >= 1, 'queue-3-caution', '注意（黄）'],
+  [s => s.lv >= 2, 'queue-4-warn', '警告（画面のふちが赤・サイレン）'],
+  [s => s.q >= 16, 'queue-5-rows4', '4列まで埋まった'],
+  [s => s.lv >= 3, 'queue-6-danger', '危険（強い赤・速いサイレン）'],
+];
+for (let i = 0, m = 0; i < 1200 && m < marks.length; i++) { const s = await S();
+  if (s.st !== 'play') break;
+  // 撮ったあとも条件を満たしているときだけ採用（撮るまでに客が座って段階が下がることがある）
+  if (marks[m][0](s)) { await page.waitForTimeout(150); await page.screenshot({ path: OUT + '/' + marks[m][1] + '.png' }); const s2 = await S(); if (marks[m][0](s2)) { say(marks[m][2] + ' ' + JSON.stringify(s2)); m++; } continue; }
+  await page.waitForTimeout(100); }
 for (let i = 0; i < 400; i++) { const s = await S(); if (s.st !== 'play') break; await page.waitForTimeout(100); }
-say('閉店 ' + JSON.stringify(await S())); await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/queue-4-overflow.png' });
+say('閉店 ' + JSON.stringify(await S()));
+say('サイレンの回数 ' + await page.evaluate(() => __sirens.length) + '（鳴った段階 ' + [...new Set(await page.evaluate(() => __sirens))].join(',') + '）'); await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/queue-7-overflow.png' });
 await page.waitForFunction(() => !document.getElementById('modal').hidden); await page.waitForTimeout(300);
-await page.screenshot({ path: OUT + '/queue-5-result.png' });
+await page.screenshot({ path: OUT + '/queue-8-result.png' });
 say('結果画面: ' + (await page.locator('#mCard').innerText()).replace(/\n+/g, ' / '));
 await page.click('#mRetry'); await page.waitForTimeout(500); say('もう一度 ' + JSON.stringify(await S()));
-await play(20); say('もう一度の途中 ' + JSON.stringify(await S())); await page.screenshot({ path: OUT + '/queue-6-retry.png' });
+await play(20); say('もう一度の途中 ' + JSON.stringify(await S())); await page.screenshot({ path: OUT + '/queue-9-retry.png' });
 say('コンソールエラー ' + errs.length + ' ' + errs.slice(0, 5).join(' | '));
 await b.close();

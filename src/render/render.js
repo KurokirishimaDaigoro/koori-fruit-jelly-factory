@@ -88,6 +88,7 @@ export class Renderer {
         // 仮: 受け口からあふれた（CFG.tank.spill）。行列の赤・サイレンとは別。減った秒は 0.4 秒ぶんまとめて1つの文字に
         case 'spill': {
           this.burst(e.x, e.y, rgb(F.jelly), 5, 110, 'drop'); // いちばん上にあったゼリーがあふれて消えた場所
+          if (!(e.sec > 0.005)) break; // 時間の減らないあふれ（持ち越し・戻り）は、こぼれる絵だけ。「−0.0秒」は出さない
           const now = this.t; if (this.spillTxt && now - this.spillTxt.at < 0.4) { this.spillTxt.sec += e.sec; this.spillTxt.o.s = '−' + this.spillTxt.sec.toFixed(1) + '秒'; this.spillTxt.o.life = 1.1; }
           else { this.text(318, 14, '−' + e.sec.toFixed(1) + '秒', BERRY, 15); /* 時計（右上）のすぐ下 */ this.spillTxt = { at: now, sec: e.sec, o: this.texts[this.texts.length - 1] }; }
           this.kick(0.6); break;

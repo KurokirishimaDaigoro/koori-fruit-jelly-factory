@@ -53,7 +53,7 @@ export function stepTutorial(g, dt) {
   } else if (g.tips) {
     if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
     else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4); // 前の形（CFG.tank.spill.on=false）のときだけ。あふれる形では factoryFull は false
-    else if (g.stats.spillVol > 0) once(g, 'spill', g.day <= CFG.tank.spill.early.days ? TIPS.spillEarly(CFG.tank.spill.early.days) : TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）。序盤（要判断25）はへり方が少ないことも言う
+    else if (g.stats.spillSec > 0) once(g, 'spill', g.day <= CFG.tank.spill.early.days ? TIPS.spillEarly(CFG.tank.spill.early.days) : TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）。序盤（要判断25）はへり方が少ないことも言う。時間の減らないあふれ（持ち越し・戻り）では出さない
     else if (g.aromaOn) once(g, 'aroma', TIPS.aroma, L.fBot - 26, 4);
   }
   // 行列の警告（段階2以上）の帯は工場の上のはし（fy+6〜fy+26）に出る。吹き出しがそこにかかるなら下へずらす

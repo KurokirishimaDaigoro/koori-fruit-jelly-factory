@@ -4,6 +4,7 @@
 // 2) あふれ・いい匂い・行列の警告が同時に起きる場面（呼び込みベル3つ、DAY9 おまつり、あふれを気にせず打つ）。サイレンは行列からだけ鳴るか
 // 3) ポーズ → つづける（時計が止まって、また動く）
 // 4) 行列があふれて閉店 → 結果画面 → もう一度（同じ日、行列は空、ノルマはおまけ）→ また遊べる
+// 6) 客のコップから戻ったゼリーで受け口を超える（客があきらめる）: 上からこぼれて、時間は減らない。次の1つぶんだけ罰
 // 5) DAY3 の開店: 序盤のあふれの軽さ（要判断25）が終わることを吹き出しで知らせる。DAY3 で1回あふれさせて、減る秒が3倍に戻ったか
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -81,6 +82,21 @@ const per = await page.evaluate(async () => { const TK = await import('./src/gam
   const out = {}; for (const day of [2, 3]) { g.day = day; g.spillFree = 0; while (TK.tankFlavorVol(g) < g.S.cap - 1e-6) TK.spawnJelly(g, 0, false, 1, 120); const s0 = g.stats.spillSec; TK.spawnJelly(g, 0, false, 1, 120); out['DAY' + day] = +(g.stats.spillSec - s0).toFixed(2); }
   g.day = 3; return out; });
 say('1ぶんあふれたときに減る秒 ' + JSON.stringify(per));
+// 6) 戻ったゼリーで受け口を超える（DAY3、罰は全量の日）。読み込み直して、吹き出しなしの状態から
+await boot(11);
+const back = await page.evaluate(async () => { const TK = await import('./src/game/tank.js'); const g = __kfj.g; g.day = 3; g.queue = []; g.arriveT = 1e9; g.spillFree = 0;
+  g.cust = g.cust.map(() => null); g.jelly = [];
+  while (TK.tankFlavorVol(g) < g.S.cap - 1e-6) TK.spawnJelly(g, 0, false, Math.min(1, g.S.cap - TK.tankFlavorVol(g)), 150);
+  for (let i = 0; i < 240; i++) TK.stepTank(g, 1 / 60);
+  const c = TK.newCust(g); c.want = [0]; c.st = 'wait'; c.t = 0; c.p = 999; g.cust[0] = c;
+  for (let i = 0; i < 600 && !(c.cup.cur && c.cup.cur.vol > 0.3); i++) TK.stepTank(g, 1 / 60);
+  while (TK.tankFlavorVol(g) < g.S.cap - 1e-3) TK.spawnJelly(g, 0, false, Math.min(1, g.S.cap - TK.tankFlavorVol(g)), 150);
+  g.tip = null; const t0 = g.time, s0 = g.stats.spillSec, cur = c.cup.cur ? c.cup.cur.vol : 0;
+  c.p = 0.001; return { t0, s0, cur: +cur.toFixed(2) }; });
+await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/back-spill.png` });
+const back2 = await page.evaluate(async () => { const TK = await import('./src/game/tank.js'); const g = __kfj.g;
+  return { over: +(TK.tankFlavorVol(g) - g.S.cap).toFixed(3), spillSec: +g.stats.spillSec.toFixed(2), free: +(g.stats.spillFree || 0).toFixed(2), fx: (g.spillFx || []).length, t: +g.time.toFixed(2), tip: g.tip && g.tip.s, minusTxt: (__kfj.R && __kfj.R.texts || []).filter(x => /秒/.test(x.s)).map(x => x.s), timerHit: document.getElementById('timer').classList.contains('hit') }; });
+say('戻ったゼリーで超えた（あきらめ） ' + JSON.stringify({ ...back, ...back2, 減った秒: +(back2.spillSec - back.s0).toFixed(2) }));
 say('イベント ' + JSON.stringify(await page.evaluate(() => ({ siren: __ev.siren || 0, spill: __ev.spill || 0, full: __ev.full || 0, sirenWhileSpill: __sirenWhile.spill, sirenWhileTankFull: __sirenWhile.tankFull }))));
 say('コンソールエラー ' + errs.length + ' ' + errs.slice(0, 3).join(' | '));
 await b.close();

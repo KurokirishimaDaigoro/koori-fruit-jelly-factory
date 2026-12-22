@@ -1,6 +1,6 @@
 // 論理画面 360×640 上の配置。当たり判定もこの座標で行う（描画側は拡大縮小するだけ）。
 // 上=パズル 0..200 / 中=工場 200..440 / 下=お店 440..640（ゼリー受け＋客の列）
-import { W, H } from './config.js';
+import { W, H, CFG } from './config.js';
 import { clamp } from './rng.js';
 
 export function computeLayout(G) {
@@ -36,6 +36,15 @@ export function computeLayout(G) {
   L.tx0 = 8; L.tx1 = W - 8; L.ty0 = L.sy + 4; L.ty1 = L.sy + 108;
   // 客の列
   L.cy = L.ty1 + 8; // 客エリア上端
+  // 行列の受け皿（マスつき・折り返し）。工場の右下、ベルトBの下の壁（物理では入れない場所）に置く。
+  // 先頭（k=0）はいちばん下の列の左はし＝お店にいちばん近い所。下の列から右→左→右…とへび型に埋まり、上へ列が増える
+  L.tray = { x0: L.jarR + 6, x1: W - 6, y0: L.beltBy + 12, y1: L.bot - 2, head: 13 }; // head: 上の見出し（行列 n/cap）の高さ
+  L.qSlot = (k, cap) => {
+    const T = L.tray, per = CFG.queue.perRow, rows = Math.max(1, Math.ceil(cap / per));
+    const r = Math.floor(k / per), i = k % per, col = r % 2 ? per - 1 - i : i;
+    const sx = (T.x1 - T.x0) / per, sy = (T.y1 - T.y0 - T.head) / rows;
+    return { x: T.x0 + sx * (col + 0.5), y: T.y1 - sy * (r + 0.5), s: Math.min(sx, sy), rows };
+  };
   const n = G.seats;
   L.seatSp = Math.min(0.32, 0.95 / n);
   L.seatX = i => W * (0.5 + (i - (n - 1) / 2) * L.seatSp);

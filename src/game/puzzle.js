@@ -1,6 +1,7 @@
 // パズル: 同じフルーツ3個以上の塊をタップ消し → 工場へ落とす。凍結・霜・まとめ消し。
 import { CFG } from './config.js';
 import { factoryFull, bodiesFull } from './factory.js';
+import { tankFlavorVol } from './tank.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -74,7 +75,7 @@ function deliver(g, t, frozen, n, x) {
 
 export function tapCell(g, x, y) {
   const p = at(g, x, y); if (!p || p.off < -4) return false;
-  if (factoryFull(g) && (p.frozen || !canMake(g, p.t))) { g.lock = 1.4; g.emit('full'); return false; }
+  if (factoryFull(g) && !(p.frozen ? fullStuck(g) : fullOk(g, findGroup(g, x, y), p.t))) { g.lock = 1.4; g.emit('full'); return false; }
   g.idleT = 0; g.hintT = 0.05; g.started = true;
   if (p.frozen) { // 凍ったピースを直接タップ: 凍ったまま工場へ
     g.grid[x][y] = null;
@@ -142,6 +143,35 @@ export function canMake(g, t, need) {
   return CFG.tank.makeNeeded && !bodiesFull(g) && (need || needBy(g))[t] > 0.05;
 }
 
+// 満杯の詰み解除（CFG.tank.unstick）: このグループが、欲しい味の凍ったピースを解凍するか
+function thawsNeeded(g, grp, need) {
+  for (const [a, b] of grp) for (const [dx, dy] of DIRS) { const q = at(g, a + dx, b + dy); if (q && q.frozen && need[q.t] > 0.05) return true; }
+  return false;
+}
+// 満杯のとき、送れる（canMake の味の）3つ以上のグループが盤面に1つでもあるか
+function anyMakeable(g, need) {
+  const seen = new Set();
+  for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
+    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y)) continue;
+    const grp = findGroup(g, x, y); for (const [a, b] of grp) seen.add(a + ',' + b);
+    if (grp.length >= 3 && (canMake(g, p.t, need) || thawsNeeded(g, grp, need))) return true;
+  }
+  return false;
+}
+// 満杯で、送れるマッチが1つもない（詰み）。このときは凍ったピースの直接タップ（氷は「いっぱい」に数えない）も許す
+const unstickRoom = g => CFG.tank.unstick && !bodiesFull(g) && tankFlavorVol(g) < g.S.cap + CFG.tank.unstickOver;
+// 詰み＝客が欲しいのに足りない味があり（落ちている途中のフルーツで足りるなら詰みではない）、それを送れるマッチも盤面にない
+const isStuck = (g, need) => need.some(n => n > 0.05) && !anyMakeable(g, need);
+export function fullStuck(g, need) { return factoryFull(g) && unstickRoom(g) && isStuck(g, need || needBy(g)); }
+// 満杯のときに、このグループを消してよいか
+export function fullOk(g, grp, t, need) {
+  if (!factoryFull(g)) return true;
+  need ||= needBy(g);
+  if (canMake(g, t, need)) return true;
+  if (!unstickRoom(g)) return false;
+  return thawsNeeded(g, grp, need) || isStuck(g, need);
+}
+
 export function needBy(g) {
   const need = [0, 0, 0, 0, 0];
   for (const cu of g.cust) if (cu && (cu.st === 'wait' || cu.st === 'in')) {
@@ -157,18 +187,19 @@ export function needBy(g) {
 // おすすめのマッチ。足りない味を優先し、余っている味は避ける。満杯のときは、いま送れる味だけ（canMake）
 export function bestGroup(g) {
   const need = needBy(g), want = need.map(n => (n > 0 ? Math.min(n, 3) * 2 : -Math.max(0, -n - 2) * 0.6));
-  const full = factoryFull(g), ok = need.map((_, t) => !full || canMake(g, t, need));
+  const full = factoryFull(g), ok = need.map((_, t) => !full || canMake(g, t, need)), stuck = full && unstickRoom(g) && isStuck(g, need);
   const seen = new Set(); let best = null, bs = -1e9;
   for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
-    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y) || !ok[p.t]) continue;
+    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y)) continue;
     const grp = findGroup(g, x, y); for (const [a, b] of grp) seen.add(a + ',' + b);
     if (grp.length < 3) continue;
+    if (!ok[p.t] && !stuck && !(full && unstickRoom(g) && thawsNeeded(g, grp, need))) continue;
     const th = new Set();
     for (const [a, b] of grp) for (const [dx, dy] of DIRS) { const q = at(g, a + dx, b + dy); if (q && q.frozen) th.add((a + dx) + ',' + (b + dy)); }
     const s = grp.length * 0.6 + want[p.t] + th.size * 1.2;
     if (s > bs) { bs = s; best = { x, y, g: grp }; }
   }
-  if (best || full) return best;
+  if (best || (full && !stuck)) return best;
   let fb = null, fs = -1e9; // 通常のマッチがないときは凍ったピース
   for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
     const p = g.grid[x][y]; if (!p || !p.frozen || p.off < -4) continue;

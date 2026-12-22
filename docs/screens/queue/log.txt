@@ -1,0 +1,24 @@
+開店直後 {"day":1,"st":"play","t":70.8,"q":0,"cap":20,"lv":0,"seated":1,"earned":0,"quota":63,"warned":false,"ovf":false,"arrivals":1,"tip":"カッターや刃でつぶすと 味ごとのゼリーに タップ・なぞりでも切れる","modal":""}
+遊んでいる {"day":1,"st":"play","t":66.5,"q":0,"cap":20,"lv":0,"seated":2,"earned":0,"quota":63,"warned":false,"ovf":false,"arrivals":2,"tip":"お客さんは Tシャツの味のゼリーだけ吸うよ タップすると吸引ブースト！","modal":""}
+遊んでいる {"day":1,"st":"play","t":62.3,"q":0,"cap":20,"lv":0,"seated":2,"earned":9,"quota":63,"warned":false,"ovf":false,"arrivals":3,"tip":null,"modal":""}
+遊んでいる {"day":1,"st":"play","t":58,"q":0,"cap":20,"lv":0,"seated":1,"earned":19,"quota":63,"warned":false,"ovf":false,"arrivals":3,"tip":"ゼリー受けがいっぱい！ お客さんの欲しい味を作ろう まねきねこを リズムよくタップすると お客さんが来る","modal":""}
+遊んでいる {"day":1,"st":"play","t":53.8,"q":0,"cap":20,"lv":0,"seated":0,"earned":38,"quota":63,"warned":false,"ovf":false,"arrivals":4,"tip":null,"modal":""}
+遊んでいる {"day":1,"st":"play","t":49.5,"q":0,"cap":20,"lv":0,"seated":0,"earned":47,"quota":63,"warned":false,"ovf":false,"arrivals":5,"tip":null,"modal":""}
+遊んでいる {"day":1,"st":"play","t":45.2,"q":0,"cap":20,"lv":0,"seated":0,"earned":56,"quota":63,"warned":false,"ovf":false,"arrivals":6,"tip":null,"modal":""}
+遊んでいる間の最大の行列 0
+DAY1 の結果 {"day":1,"st":"result","t":0,"q":0,"cap":20,"lv":0,"seated":1,"earned":169,"quota":63,"warned":false,"ovf":false,"arrivals":18,"tip":null,"modal":"DAY 1 クリア！"}
+DAY2 {"day":2,"st":"play","t":74.2,"q":0,"cap":20,"lv":0,"seated":2,"earned":0,"quota":125,"warned":false,"ovf":false,"arrivals":1,"tip":"凍ったピースは となりでマッチすると解凍 タップすると氷のまま工場へ。霜は広がる！","modal":""}
+DAY9 開店 {"day":9,"st":"play","t":75,"q":0,"cap":20,"lv":0,"seated":2,"earned":0,"quota":881,"warned":false,"ovf":false,"arrivals":0,"tip":"凍ったピースは となりでマッチすると解凍 タップすると氷のまま工場へ。霜は広がる！","modal":""}
+DAY9 遊んでいる {"day":9,"st":"play","t":62.8,"q":2,"cap":20,"lv":0,"seated":3,"earned":34,"quota":881,"warned":false,"ovf":false,"arrivals":6,"tip":null,"modal":""}
+— 手を止める —
+2列目まで {"day":9,"st":"play","t":57.1,"q":6,"cap":20,"lv":0,"seated":3,"earned":34,"quota":881,"warned":false,"ovf":false,"arrivals":10,"tip":null,"modal":""}
+注意（黄） {"day":9,"st":"play","t":41.7,"q":10,"cap":20,"lv":1,"seated":3,"earned":94,"quota":881,"warned":false,"ovf":false,"arrivals":20,"tip":null,"modal":""}
+警告（画面のふちが赤・サイレン） {"day":9,"st":"play","t":35.6,"q":14,"cap":20,"lv":2,"seated":3,"earned":94,"quota":881,"warned":true,"ovf":false,"arrivals":24,"tip":"行列があふれそう！ あふれると閉店 お客さんをタップして 早く売ろう","modal":""}
+4列まで埋まった {"day":9,"st":"play","t":33.2,"q":16,"cap":20,"lv":2,"seated":3,"earned":94,"quota":881,"warned":true,"ovf":false,"arrivals":26,"tip":"行列があふれそう！ あふれると閉店 お客さんをタップして 早く売ろう","modal":""}
+危険（強い赤・速いサイレン） {"day":9,"st":"play","t":31.9,"q":17,"cap":20,"lv":3,"seated":3,"earned":94,"quota":881,"warned":true,"ovf":false,"arrivals":27,"tip":null,"modal":""}
+閉店 {"day":9,"st":"closing","t":20,"q":20,"cap":20,"lv":3,"seated":3,"earned":110,"quota":881,"warned":true,"ovf":true,"arrivals":35,"tip":null,"modal":""}
+サイレンの回数 19（鳴った段階 2,3）
+結果画面: 行列があふれて閉店… / DAY 9：のこり 20秒で お客さんが 20人をこえた / 売上 110 / ノルマ 881 / はじめての屋台 / 次のランクまで あと 6 杯 / スコア 2790（ベスト 2790） / DAY 9 をもう一度 / パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします / DAY 1 からはじめる
+もう一度 {"day":9,"st":"play","t":74.5,"q":0,"cap":20,"lv":0,"seated":3,"earned":0,"quota":749,"warned":false,"ovf":false,"arrivals":0,"tip":null,"modal":""}
+もう一度の途中 {"day":9,"st":"play","t":53.9,"q":8,"cap":20,"lv":0,"seated":3,"earned":0,"quota":749,"warned":false,"ovf":false,"arrivals":11,"tip":null,"modal":""}
+コンソールエラー 0 

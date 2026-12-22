@@ -16,7 +16,7 @@ export function quotaFor(day, ease = 0) {
   return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
 }
 
-const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, metAt: null }); // metAt: ノルマを達成したときの残り秒（手応えの計測用）
+const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, metAt: null, arrivals: 0, queueSum: 0, queueMax: 0 }); // queueSum: 行列の長さ×秒（平均を出す用） // metAt: ノルマを達成したときの残り秒（手応えの計測用）
 
 export class Game {
   // opts.tutorial: 最初の3ステップの吹き出しを出す / opts.tips: ワンショットの吹き出しを出す（どちらもボットは既定で出さない）
@@ -41,7 +41,7 @@ export class Game {
       own: {},
       slots: F.startCutters.slice(), slotAnim: F.startCutters.map(() => 0), nA: F.slotsA, nB: F.slotsB,
       gachaCost: CFG.gacha.cost,
-      seats: C.seats, cust: new Array(C.seats).fill(null), custCd: C.firstCd.slice(0, C.seats),
+      seats: C.seats, cust: new Array(C.seats).fill(null), queue: [], arriveT: CFG.queue.first, queueWarned: false, queueLv: 0, sirenT: 0, overflowed: false,
       pending: null, afterPlace: null, choices: null, cleared: false,
       hold: [], holdArm: -1, stocks: [], stockSel: -1,
       bladeAng: 0, beltPhase: 0, bladeHit: 0, stop: 0, lock: 0,
@@ -139,7 +139,7 @@ export class Game {
       case 'pump': S.pump++; break;
       case 'wide': PZ.growBoard(this); break;
       case 'rail': FA.addSlot(this); this.slotAnim = this.slots.map((_, i) => this.slotAnim[i] || 0); break;
-      case 'seat': this.seats++; this.cust.push(null); this.custCd.push(0.8); this.relayout(); break;
+      case 'seat': this.seats++; this.cust.push(null); this.relayout(); break;
       case 'hint': S.hint++; this.hintT = 0; break;
       case 'pick': S.pick++; this.pickT = Math.min(this.pickT, this.pickGap()); break;
       case 'syn': S.syn++; break;
@@ -151,15 +151,21 @@ export class Game {
   hintDelay() { if (this.tut === 0) return 0; const h = CFG.puzzle.hint; return h[Math.min(this.S.hint, h.length - 1)] * (this.hint && this.hint.frozen ? CFG.puzzle.hintFrozenMul : 1); }
 
   // ---------- 1日の流れ ----------
+  queueCap() { return TK.queueCap(this); }
+  queueLevel() { return TK.queueLevel(this); }
+  overflowDay() { // 行列があふれた: その日はそこで閉店（未達と同じ扱い。もう一度できる）
+    if (this.state !== 'play') return;
+    this.overflowed = true; this.endDay();
+  }
   endDay() {
     this.state = 'closing'; this.closeT = 0.9;
     this.tip = null; this.holdArm = -1; this.stockSel = -1; // 「そこまで」で吹き出しと選択中の枠を片づける（元ゲームと同じ）
-    this.cleared = this.earned >= this.quota;
-    this.emit('dayEnd', { cleared: this.cleared });
+    this.cleared = !this.overflowed && this.earned >= this.quota;
+    this.emit('dayEnd', { cleared: this.cleared, overflow: this.overflowed });
   }
   showResult() {
     this.state = 'result';
-    this.history.push({ day: this.day, quota: this.quota, earned: this.earned, cups: this.dayCups, cleared: this.cleared, ease: this.ease, coins: this.coins, stats: this.stats });
+    this.history.push({ day: this.day, quota: this.quota, earned: this.earned, cups: this.dayCups, cleared: this.cleared, overflow: this.overflowed, timeLeft: this.time, ease: this.ease, coins: this.coins, stats: this.stats });
     if (this.cleared) {
       this.festBonus = this.fest ? CFG.festBonus[0] + CFG.festBonus[1] * this.day : 0;
       this.coins += this.festBonus;
@@ -171,7 +177,6 @@ export class Game {
     this.day++; this.ease = 0; this.fest = this.day % 3 === 0;
     this.beginDay();
     PZ.freezeRandom(this, Math.min(CFG.puzzle.nextDayFreeze, this.day));
-    if (this.fest) for (let i = 0; i < this.custCd.length; i++) this.custCd[i] = Math.min(this.custCd[i], 0.3 + i * 0.4);
   }
   dayNote() { // 2日目からの開店時のひとこと。強さは一直線の坂にしない：おまつり（山）のあとは、ゆったり（平地）（元ゲームと同じ文）
     if (this.day < 2 || this.ease > 0) return null;
@@ -187,6 +192,8 @@ export class Game {
     this.quota = quotaFor(this.day, this.ease); this.earned = 0; this.dayCups = 0; this.time = CFG.dayLen;
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
+    // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
+    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.sirenT = 0; this.overflowed = false;
     this.state = 'play';
     this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0, note: this.dayNote() });
     TU.onDayStart(this);
@@ -228,7 +235,7 @@ export class Game {
     if (this.started || this.day > 1) this.time -= dt; // DAY1は最初の1手まで時計を止める
     if (prev > 10 && this.time <= 10) this.emit('last10', { met: this.earned >= this.quota });
     if (this.time <= 10 && this.time > 0 && Math.ceil(this.time) < 10 && Math.ceil(prev) !== Math.ceil(this.time)) this.emit('tick', { s: Math.ceil(this.time), met: this.earned >= this.quota });
-    if (this.time <= 0) { this.time = 0; this.endDay(); }
+    if (this.time <= 0 && this.state === 'play') { this.time = 0; this.endDay(); }
   }
 }
 

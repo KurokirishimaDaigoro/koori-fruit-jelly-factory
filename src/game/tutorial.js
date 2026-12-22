@@ -11,7 +11,8 @@ export const TIPS = {
   cut: 'カッターや刃でつぶすと 味ごとのゼリーに\nタップ・なぞりでも切れる',
   cust: 'お客さんは Tシャツの味のゼリーだけ吸うよ\nタップすると吸引ブースト！',
   frozen: '凍ったピースは となりでマッチすると解凍\nタップすると氷のまま工場へ。霜は広がる！',
-  full: 'ゼリー受けがいっぱい！\nお客さんの欲しい味を作ろう',
+  full: 'ゼリー受けがいっぱい！ お客さんの欲しい味を作ろう\nまねきねこを リズムよくタップすると お客さんが来る',
+  queue: '行列があふれそう！ あふれると閉店\nお客さんをタップして 早く売ろう',
   newFruit: t => `新しいフルーツ「${FRUITS[t].name}」が登場！`,
 };
 
@@ -42,5 +43,8 @@ export function stepTutorial(g, dt) {
       if (g.cups > 0) { g.tut = 3; g.emit('tutDone'); }
       else if (tankFlavorVol(g) > 0 && g.cust.some(cu => cu && cu.st === 'wait')) show(g, TIPS.cust, L.fBot - 26, 0.3);
     }
-  } else if (g.tips && factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4);
+  } else if (g.tips) {
+    if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
+    else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4);
+  }
 }

@@ -71,7 +71,7 @@ export class Audio {
         case 'holdArm': case 'holdTake': case 'holdSwap': case 'stockSel': this.tone(660, 880, 0.1, 0.08, 'triangle'); this.tone(1320, 1320, 0.14, 0.04, 'sine', undefined, 0.06); break;
         case 'stockFill': for (let i = 0; i < 6; i++) this.tone(rnd(240, 330) + i * 26, rnd(560, 760) + i * 26, 0.075, 0.08, 'sine', undefined, i * 0.065); break;
         case 'siren': { // 仮: 行列があふれそう。段階3は高く速く（間隔は CFG.queue.sirenGap、game 側が鳴らす時を決める）
-          const hi = e.level >= 3 ? 1046.5 : 880, lo = hi * 0.75, d = e.level >= 3 ? 0.16 : 0.3, v = e.level >= 3 ? 0.06 : 0.045;
+          const hi = e.level >= 3 ? 1046.5 : 880, lo = hi * 0.75, d = e.level >= 3 ? 0.16 : 0.3, v = (e.level >= 3 ? 0.06 : 0.045) * (e.strong === false ? 0.55 : 1); // 段階が上がった直後（strong）は強く、そのあとは控えめ
           this.tone(lo, hi, d, v, 'triangle'); this.tone(hi, lo, d, v, 'triangle', undefined, d); break; }
         case 'overflow': this.tone(523, 131, 0.7, 0.12, 'sawtooth'); this.noise(0.4, 0.08, 'lowpass', 900, 1); break;
         case 'queueWarn': if (e.level === 1) this.tone(988, 988, 0.12, 0.05, 'triangle'); break;

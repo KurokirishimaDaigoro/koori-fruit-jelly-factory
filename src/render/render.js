@@ -319,12 +319,14 @@ export class Renderer {
   drawQueueAlarm(g) {
     const lv = g.state === 'play' ? g.queueLevel() : 0; if (lv < 2) return;
     const c = this.c, pul = this.reduce ? 0.7 : 0.5 + 0.5 * Math.sin(this.t * (lv >= 3 ? 14 : 7));
-    const w = lv >= 3 ? 36 : 20, a = (lv >= 3 ? 0.8 : 0.5) * (0.5 + 0.5 * pul);
+    // 段階が上がった直後（g.queueLvT 秒）は強く、そのあとは落ち着かせる（慣れて効かなくならないように。仮。仕上げは Codex）
+    const fresh = Math.max(0, 1 - g.queueLvT / 2.5), calm = 0.6 + 0.4 * fresh;
+    const w = (lv >= 3 ? 36 : 20) * (0.8 + 0.4 * fresh), a = (lv >= 3 ? 0.8 : 0.5) * (0.5 + 0.5 * pul) * calm;
     for (const [x0, y0, x1, y1, X, Y, ww, hh] of [[0, 0, 0, w, 0, 0, 360, w], [0, 640, 0, 640 - w, 0, 640 - w, 360, w], [0, 0, w, 0, 0, 0, w, 640], [360, 0, 360 - w, 0, 360 - w, 0, w, 640]]) {
       const gr = c.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(255,40,70,${a})`); gr.addColorStop(1, 'rgba(255,40,70,0)');
       c.fillStyle = gr; c.fillRect(X, Y, ww, hh);
     }
-    if (lv >= 3) { c.fillStyle = `rgba(255,40,70,${0.08 + 0.08 * pul})`; c.fillRect(0, 0, 360, 640); }
+    if (lv >= 3) { c.fillStyle = `rgba(255,40,70,${(0.04 + 0.12 * fresh) * (0.5 + 0.5 * pul)})`; c.fillRect(0, 0, 360, 640); } // 画面全体の赤みは上がった直後だけ強く（盤面を見えにくくしない）
     // 帯（工場の上のはし）
     const T = g.L.tray, by = g.L.fy + 6, txt = lv >= 3 ? `あふれる！ あと${g.queueCap() - g.queue.length}人` : '行列があふれそう！';
     c.font = `700 12px ${FONT}`; const tw = c.measureText(txt).width + 30;

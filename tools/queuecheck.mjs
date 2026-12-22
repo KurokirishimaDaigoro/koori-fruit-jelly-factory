@@ -15,9 +15,9 @@ await page.waitForFunction(() => globalThis.__kfj && !document.getElementById('m
 await page.evaluate(async () => {
   const PZ = await import('./src/game/puzzle.js');
   const cl = (x, y) => { const R = __kfj.R, r = R.cv.getBoundingClientRect(); return { x: r.left + R.ox + x * R.scale, y: r.top + R.oy + y * R.scale }; };
-  globalThis.__sirens = []; const A = __kfj.A || null;
+  globalThis.__sirens = []; globalThis.__lv = []; const A = __kfj.A || null;
   const g0 = __kfj; const orig = g0.g.drainEvents.bind(g0.g);
-  g0.g.drainEvents = () => { const e = orig(); for (const x of e) if (x.type === 'siren') __sirens.push(x.level); return e; };
+  g0.g.drainEvents = () => { const e = orig(); for (const x of e) if (x.type === 'siren') __sirens.push(x.level + (x.strong ? '強' : '弱')); else if (x.type === 'queueLevel' || x.type === 'tankFull') __lv.push(x.type + ':' + (x.level ?? (x.on ? 'on' : 'off'))); return e; };
   globalThis.__q = {
     state() { const g = __kfj.g, m = document.getElementById('modal');
       return { day: g.day, st: g.state, t: +g.time.toFixed(1), q: g.queue.length, cap: g.queueCap(), lv: g.queueLevel(), seated: g.cust.filter(Boolean).length, earned: g.earned, quota: g.quota,
@@ -62,7 +62,7 @@ for (let i = 0, m = 0; i < 1200 && m < marks.length; i++) { const s = await S();
   await page.waitForTimeout(100); }
 for (let i = 0; i < 400; i++) { const s = await S(); if (s.st !== 'play') break; await page.waitForTimeout(100); }
 say('閉店 ' + JSON.stringify(await S()));
-say('サイレンの回数 ' + await page.evaluate(() => __sirens.length) + '（鳴った段階 ' + [...new Set(await page.evaluate(() => __sirens))].join(',') + '）'); await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/queue-7-overflow.png' });
+say('サイレンの回数 ' + await page.evaluate(() => __sirens.length) + '（順に ' + (await page.evaluate(() => __sirens)).join(' ') + '）'); say('段階と満杯の知らせ ' + (await page.evaluate(() => __lv)).join(' ')); await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/queue-7-overflow.png' });
 await page.waitForFunction(() => !document.getElementById('modal').hidden); await page.waitForTimeout(300);
 await page.screenshot({ path: OUT + '/queue-8-result.png' });
 say('結果画面: ' + (await page.locator('#mCard').innerText()).replace(/\n+/g, ' / '));

@@ -77,6 +77,9 @@ export class Audio {
         case 'queueWarn': if (e.level === 1) this.tone(988, 988, 0.12, 0.05, 'triangle'); break;
         case 'leave': this.tone(420, 260, 0.25, 0.07, 'triangle', x); break;
         case 'fail': case 'full': this.tone(180, 120, 0.12, 0.1, 'triangle'); break;
+        case 'rankUp':
+          [784,988,1175,1568,1976,2349].forEach((f,i)=>this.tone(f,f,.24,.065,'triangle',undefined,.24+i*.075));
+          break;
         case 'quota': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.25, 0.08, 'triangle', undefined, i * 0.07)); break;
         case 'gacha': case 'dayStart': [392, 494, 587, 784].forEach((f, i) => this.tone(f, f, 0.22, 0.1, 'triangle', undefined, i * 0.08)); break;
         case 'place': this.tone(220, 110, 0.1, 0.25, 'sine', x); this.noise(0.05, 0.2, 'highpass', 3000, 1, x); break;

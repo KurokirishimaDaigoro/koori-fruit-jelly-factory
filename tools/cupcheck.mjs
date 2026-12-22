@@ -1,6 +1,6 @@
 // カップの自動受け渡し（CFG.stock.auto、要判断29）の実ブラウザ確認（2026-12-23）
 //   python3 -m http.server 8080 &  node tools/cupcheck.mjs [出力フォルダ]
-// 1) 取りに来る（黄色の輪と「カップ」の札）→ 2) 持っていった瞬間 → 3) 選んだカップは持っていかない → 4) 見本の手で1日（カップ2つ）
+// 1) 取りに来る（黄色の輪と「カップ」の札）→ 2) 持っていった瞬間 → 3) 選んだカップは持っていかない → 4) 見本の手で1日（カップ2つ）→ 5) 取りに来ている途中で「そこまで」
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/cup';
@@ -47,5 +47,10 @@ const day = await page.evaluate(async () => {
 });
 await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/cup-4-day.png` });
 say('4) 見本の手で1日 ' + JSON.stringify(day));
+// 5) 取りに来ている途中で「そこまで」: 結果画面に輪が残らない（2026-12-23 の修正の確認）
+await boot(21); await scene(); await page.waitForTimeout(450); const r5a = await S();
+await page.evaluate(() => __kfj.g.endDay()); await page.waitForFunction(() => __kfj.g.state === 'result', null, { timeout: 5000 }); await page.waitForTimeout(300);
+const r5b = await S(); await page.screenshot({ path: `${OUT}/cup-5-dayend.png` });
+say('5) 取りに来ている途中で「そこまで」 前 ' + JSON.stringify(r5a.reach) + ' → 結果画面 ' + JSON.stringify(r5b.reach) + (r5b.reach.some(x => x !== null) ? '  NG 輪が残っている' : '  OK'));
 say('コンソールエラー ' + errs.length + ' ' + errs.slice(0, 3).join(' | '));
 await b.close();

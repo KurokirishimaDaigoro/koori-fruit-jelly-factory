@@ -86,6 +86,7 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
         if (g.queueLv < 0 || g.queueLv > 3) fail('行列の段階が範囲の外', { lv: g.queueLv });
         for (const c of g.cust) if (c && c.cup.vol > CFG.cup.size + 0.02) { fail('コップが1杯より多い', { v: +c.cup.vol.toFixed(3) }); break; }
         for (const k of g.stocks) if (k && k.vol > CFG.cup.size + 0.02) { fail('ゼリーカップが1杯より多い', { v: +k.vol.toFixed(3) }); break; }
+        if (g.state !== 'play' && g.state !== 'pause' && (g.stockReach || []).some(Boolean)) fail('閉店中・結果画面でカップを取りに来ている', { state: g.state });
         if (g.state === 'play' && g.stockReach) { // カップの自動受け渡し（要判断29）: 取りに来ている人は行列にいて、カップはあり、選ばれておらず、1人1つまで
           const seen = new Set();
           g.stockReach.forEach((r, k) => { if (!r) return;

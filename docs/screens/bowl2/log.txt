@@ -1,0 +1,12 @@
+大型ゼリー受け 0つ {"day":1,"st":"play","t":62.1,"earned":30,"quota":63,"cap":14,"vol":12.5,"rim":207,"depth":50,"rimY":498,"aroma":0.43,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 1つ {"day":1,"st":"play","t":51.5,"earned":58,"quota":63,"cap":20,"vol":17,"rim":258,"depth":52,"rimY":496,"aroma":1,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 2つ {"day":1,"st":"play","t":59.2,"earned":42,"quota":63,"cap":26,"vol":22.5,"rim":294,"depth":55,"rimY":493,"aroma":1,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 3つ {"day":1,"st":"play","t":58.3,"earned":39,"quota":63,"cap":32,"vol":27.5,"rim":322,"depth":57,"rimY":491,"aroma":1,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 4つ {"day":1,"st":"play","t":60.1,"earned":28,"quota":63,"cap":38,"vol":32.5,"rim":336,"depth":61,"rimY":487,"aroma":0.75,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+あふれ・いい匂い・行列の警告が同時 {"day":9,"st":"play","t":59.2,"earned":24,"quota":881,"cap":14,"vol":14,"rim":207,"depth":50,"rimY":498,"aroma":0.8,"spill":0.8,"fx":1,"q":14,"qcap":20,"lv":2,"modal":false}
+ポーズ: 止まっている間 56.7→56.7、つづけたあと 56.7→49.8、モーダル false
+結果 {"day":9,"st":"result","t":48.4,"earned":64,"quota":881,"cap":14,"vol":13.8,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":7.5,"fx":3,"q":20,"qcap":20,"lv":3,"modal":true} 行列があふれて閉店… / 9日目：のこり 49秒で お客さんが 20人をこえた / 売上 64 / ノルマ 881 / はじめての屋台 / 次のランクまで あと 27 杯 / スコア 690（ベスト 690） / 9日目 をもう一度 / パ
+もう一度 {"day":9,"st":"play","t":74,"earned":0,"quota":749,"cap":14,"vol":13.7,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0,"fx":8,"q":0,"qcap":20,"lv":0,"modal":false}
+もう一度のあと4秒 {"day":9,"st":"play","t":69.8,"earned":125,"quota":749,"cap":14,"vol":12.8,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0,"fx":0,"q":3,"qcap":20,"lv":0,"modal":false}
+イベント {"siren":5,"spill":22,"full":0,"sirenWhileSpill":4,"sirenWhileTankFull":4}
+コンソールエラー 0 

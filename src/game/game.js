@@ -193,6 +193,8 @@ export class Game {
     this.quota = quotaFor(this.day, this.ease); this.earned = 0; this.dayCups = 0; this.time = CFG.dayLen;
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
+    // 前の日から持ち越したゼリー受け・工場の中・落ちる途中で、受け口を超える分は、あふれても時間を減らさない（CFG.tank.spill.carryFree）
+    this.spillFree = CFG.tank.spill.on && CFG.tank.spill.carryFree ? Math.max(0, PZ.projectedVol(this) - this.S.cap) : 0;
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
     this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
     this.state = 'play';

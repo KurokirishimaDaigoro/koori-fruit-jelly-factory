@@ -66,7 +66,9 @@ export function stepSpillFx(g, dt) {
 
 function spillOver(g, over) {
   if (over <= 1e-3) return;
-  const E = CFG.tank.spill.early, sec = over * CFG.tank.spill.secPer * (g.day <= E.days ? E.mul : 1);
+  // 前の日から持ち越した分（g.spillFree、beginDay で決める）があふれるのは、時間を減らさない
+  const free = Math.min(over, g.spillFree || 0); if (free > 0) { g.spillFree -= free; g.stats.spillFree = (g.stats.spillFree || 0) + free; }
+  const E = CFG.tank.spill.early, sec = (over - free) * CFG.tank.spill.secPer * (g.day <= E.days ? E.mul : 1);
   const over0 = over;
   g.time = Math.max(0, g.time - sec);
   g.stats.spillSec += sec;

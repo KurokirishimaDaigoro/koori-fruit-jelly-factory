@@ -15,6 +15,7 @@ const SCEN = [
   { id: 'cap20', name: 'ゼリー受け 14→20', sets: ['tank.cap=20'] },
   { id: 'quota', name: 'ノルマの定数 70→110（序盤ほど重い）', sets: ['quota.a=110'] },
   { id: 'seat4q', name: '4席＋ノルマ 110', sets: ['cust.seats=4', 'cust.firstCd=0.6,2.2,4,5.5', 'quota.a=110'] },
+  { id: 'cap20q', name: 'ゼリー受け 20＋ノルマ 110', sets: ['tank.cap=20', 'quota.a=110'] },
 ];
 const PROFS = ['beginner', 'casual', 'normal', 'good', 'expert'];
 

@@ -1,0 +1,16 @@
+取り付けたカッター {"slots":[2,2,null,2,null],"own":{"tank":4,"bell":2,"bench":2,"cut2":2,"pick":2,"power":3,"belt":3},"pending":false}
+DAY9 開店 {"day":9,"st":"play","t":75,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":61,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":75,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":61,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":69.3,"earned":0,"quota":881,"fest":true,"cap":38,"vol":1,"brimPx":61,"aroma":0,"spill":0,"q":2,"qcap":24,"lv":0,"jelly":4}
+  {"day":9,"st":"play","t":62,"earned":78,"quota":881,"fest":true,"cap":38,"vol":20,"brimPx":61,"aroma":0,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":70}
+いい匂い {"day":9,"st":"play","t":57.9,"earned":228,"quota":881,"fest":true,"cap":38,"vol":31.2,"brimPx":61,"aroma":0.83,"spill":0,"q":6,"qcap":24,"lv":0,"jelly":98}
+  {"day":9,"st":"play","t":54.3,"earned":365,"quota":881,"fest":true,"cap":38,"vol":28.7,"brimPx":61,"aroma":1,"spill":0,"q":9,"qcap":24,"lv":0,"jelly":98}
+  {"day":9,"st":"play","t":46.2,"earned":656,"quota":881,"fest":true,"cap":38,"vol":32.4,"brimPx":61,"aroma":1,"spill":0,"q":9,"qcap":24,"lv":0,"jelly":109}
+  {"day":9,"st":"play","t":37.8,"earned":945,"quota":881,"fest":true,"cap":38,"vol":30.4,"brimPx":61,"aroma":1,"spill":0,"q":14,"qcap":24,"lv":1,"jelly":116}
+行列の警告 {"day":9,"st":"play","t":31.3,"earned":1166,"quota":881,"fest":true,"cap":38,"vol":28.4,"brimPx":61,"aroma":1,"spill":0,"q":17,"qcap":24,"lv":2,"jelly":112}
+  {"day":9,"st":"play","t":28.8,"earned":1214,"quota":881,"fest":true,"cap":38,"vol":29.1,"brimPx":61,"aroma":1,"spill":0,"q":18,"qcap":24,"lv":2,"jelly":105}
+DAY9 の終わり {"day":9,"st":"closing","t":21.1,"earned":1382,"quota":881,"fest":true,"cap":38,"vol":32,"brimPx":61,"aroma":1,"spill":0,"q":24,"qcap":24,"lv":3,"jelly":100}
+結果画面: 9日目 クリア！ / 今日は 52杯 売って、売上 1382（ノルマ 881） / おまつりボーナス +65コイン / 路地裏の人気屋台 / 次のランクまで あと 38 杯 / ごほうびのパーツを1つ選べます / N / カッターカット系 / ベルトの上でフルーツを2つに切る / N / 高速ベルトミキサー系 / ベルトコンベアーの速さ +30% / R / 増席カウンターお店系 / お客さんの席
+カッターのごほうび → 売る
+次の日 {"day":10,"st":"play","t":64.7,"earned":329,"quota":768,"fest":false,"cap":38,"vol":29.1,"brimPx":61,"aroma":1,"spill":0,"q":2,"qcap":24,"lv":0,"jelly":112}
+コンソールエラー 0 

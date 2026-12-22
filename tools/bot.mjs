@@ -7,10 +7,11 @@
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
 //   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
+//   node tools/bot.mjs --give bell=2         # 開店前にパーツを持たせる（呼び込みベル2つ。カッター以外）
 //   node tools/bot.mjs --p unstick=wise      # 満杯の詰み解除の使い方（use=今まで／skip=使わない／wise=人らしく）
 //   node tools/bot.mjs --json out.json
 //   node tools/bot.mjs --profile expert --trace 31676 --days 2   # 1シードだけ、5秒ごとのゼリー受けと客を表示（詰まりの調査用）
-import { CFG } from '../src/game/config.js';
+import { CFG, PARTS } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
 
 const args = process.argv.slice(2);
@@ -25,6 +26,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--set') { opt.sets.push(v); i++; }
   else if (a === '--trace') { opt.trace = +v; i++; }
   else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
+  else if (a === '--give') { (opt.give ||= []).push(v); i++; } // --give bell=2: 開店前にパーツを持たせる（カッター以外）
   else if (a === '--verbose' || a === '-v') opt.verbose = true;
 }
 for (const s of opt.sets) { // a.b.c=値
@@ -105,7 +107,8 @@ function playDay(g, P, brain) {
         } else idle = true;
       }
       // まねきねこ: 打つ手がない（いっぱい・作るものがない）あいだだけ、0.5秒の一定リズムでたたく（乱数は使わない）
-      if (P.neko && idle) { nekoT -= STEP; if (nekoT <= 0) { nekoT = P.neko; g.nekoTap(); } }
+      // nekoStop=k: 行列の危険度が段階k以上のあいだは、まねきねこをたたかない（人は行列が伸びたら客を呼ばない。0=いつでもたたく＝前と同じ）
+      if (P.neko && idle && !(P.nekoStop && g.queueLevel() >= P.nekoStop)) { nekoT -= STEP; if (nekoT <= 0) { nekoT = P.neko; g.nekoTap(); } }
       if (P.boost) {
         boostT -= STEP;
         if (boostT <= 0) {
@@ -154,6 +157,7 @@ function trace(g) {
 
 function runSeed(seed, P) {
   const g = new Game(seed), brain = { rng: g.rng, churns: 0 };
+  for (const s of opt.give || []) { const [id, n] = s.split('='), p = PARTS.find(q => q.id === id); for (let k = 0; k < (+n || 1); k++) g.applyPart(p); }
   g.start();
   const days = [];
   let retries = 0;

@@ -1,6 +1,7 @@
 // 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
+import { tankFlavorVol } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
 const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
@@ -30,6 +31,22 @@ export class Renderer {
   toLogical(cx, cy) { const r = this.cv.getBoundingClientRect(); return { x: (cx - r.left - this.ox) / this.scale, y: (cy - r.top - this.oy) / this.scale }; }
 
   // ---------- 出来事 → 演出 ----------
+  // 音と描画に同じフレームで渡す。ゲーム側のイベント列は変更しない。
+  cues(g, evs, paused) {
+    const cues = evs.slice();
+    const rank = g.rankIndex();
+    if (rank > this.rank && evs.some(e => e.type === 'sale')) cues.push({type:'rankUp'});
+    this.rank = rank;
+    const danger = g.state === 'play' && tankFlavorVol(g) > .9*g.S.cap;
+    if (!danger) this.alarmAt = 0;
+    if (danger && !paused && this.t >= (this.alarmAt || 0)) {
+      cues.push({type:'overflow'});
+      this.alarmAt = this.t + 1.6;
+    }
+    this.danger = danger;
+    return cues;
+  }
+
   onEvents(g, evs) {
     for (const e of evs) {
       const F = FRUITS[e.t];
@@ -56,19 +73,32 @@ export class Renderer {
           this.fx.push({ type: 'ring', x: e.x, y: e.y, life: 0.3, max: 0.3, col: e.type === 'jelly' ? rgb(F.jelly) : '#d8f3ff', s: 30 });
           this.kick(0.8);
           break;
+        case 'jellyLand': case 'suckStart':
+          this.burst(e.x,e.y,'#ffa627',4,80,'spark');
+          break;
         case 'sale': {
-          const y = g.L.cy + 30;
+          const y = g.L.ty1 - 10;
           this.text(e.x, y, '+' + e.price, COIN, 19);
           if (e.combo >= 1) this.text(e.x, y - 40, 'れんぞく ×' + (1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * e.combo)).toFixed(1), MINT, 12);
           if (e.tier === 2) this.text(e.x, y - 22, '氷ちょうどいい！', '#bfeaff', 12);
           else if (e.tier === -1) this.text(e.x, y - 22, '氷おおすぎ…', STEEL, 12);
-          this.burst(e.x, y, COIN, 6, 90, 'spark');
+          const level = Math.min(4,e.combo);
+          this.burst(e.x,y,COIN,6+level*2,100,'spark');
+          if (!this.reduce) for(let i=0;i<=level;i++) {
+            this.fx.push({type:'coin',x:e.x+18,y,life:.58,max:.58,dx:12*(i-level/2),height:38+i*6});
+          }
           break;
         }
         case 'leave': this.text(e.x, g.L.cy + 30, 'まてない…', STEEL, 12); break;
         case 'boost': this.fx.push({ type: 'ring', x: e.x, y: g.L.ty1, life: 0.35, max: 0.35, col: MINT, s: 40 }); break;
         case 'full': this.text(180, g.L.fy + 40, '工場がいっぱい！', BERRY, 14); break;
-        case 'quota': this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
+        case 'rankUp':
+          this.banner = {s:'ランクアップ！', t:1.9, col:CREAM};
+          this.burst(180,g.L.fy+80,BERRY,30,240,'shard');
+          break;
+        case 'quota':
+          for (const x of [80,280]) this.burst(x,g.L.fy+90,COIN,20,200,'shard');
+          this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
         case 'last10': this.banner = { s: e.met ? 'のこり10秒' : 'のこり10秒！', t: 1.6, col: e.met ? COIN : BERRY }; break;
         case 'dayStart': this.banner = { s: e.day + '日目' + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
           if (e.note) this.texts.push({ x: 180, y: g.L.fy + g.L.fH * 0.5, s: e.note, col: e.fest ? COIN : STEEL, size: 13, life: 2.6 }); break; // 仮: 開店のひとこと
@@ -355,10 +385,19 @@ export class Renderer {
     const c = this.c, L = g.L;
     // ゼリー受け
     rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = "#fff5ed"; c.fill();
-    const fill = g.jelly.reduce((s, j) => s + (j.ice ? 0 : j.vol), 0) / g.S.cap;
+    const fill = tankFlavorVol(g) / g.S.cap;
     c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - (L.ty1 - L.ty0) * Math.min(1, fill), 3, (L.ty1 - L.ty0) * Math.min(1, fill));
-    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, 0, 0);
+    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
     c.strokeStyle = 'rgba(240,164,153,.75)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
+    if (this.danger) {
+      c.save();
+      c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos((this.alarmAt-this.t)*Math.PI*2.5);
+      rr(c,L.tx0,L.ty0,L.tx1-L.tx0,L.ty1-L.ty0,8); c.stroke();
+      rr(c,218,L.ty0+4,128,26,13); c.fillStyle='#cb1239'; c.fill();
+      c.font='900 13px '+FONT; c.textBaseline='middle'; c.textAlign='center';
+      c.fillStyle='#fff'; c.fillText(fill>=1?'受け皿がいっぱい！':'もうすぐいっぱい！',282,L.ty0+17);
+      c.restore();
+    }
     // 席・吸い込み口・客
     for (let i = 0; i < g.cust.length; i++) {
       const x = L.seatX(i), cu = g.cust[i];
@@ -386,15 +425,19 @@ export class Renderer {
     if (cu.st === 'in') { dy = (1 - cu.t / C.inT) * 30; al = cu.t / C.inT; }
     else if (cu.st === 'leave') { dy = cu.t / C.leaveT * 30; al = 1 - cu.t / C.leaveT; }
     c.save(); c.globalAlpha = clamp(al, 0, 1);
+    const nozzleX = x;
+    if (g.seats === 5) x -= i === 4 ? 6 : i*3;
     const by = L.cy + 18 + dy;
     // ゼリーカップを選んでいるとき、渡せる客を光らせる
     if (g.stockSel >= 0 && g.stocks[g.stockSel] && cu.st === 'wait' && cu.want.includes(g.stocks[g.stockSel].t)) {
       c.strokeStyle = `rgba(126,224,195,${0.5 + 0.4 * Math.sin(this.t * 8)})`; c.lineWidth = 2.5; rr(c, x - 24, by - 12, 58, 78, 12); c.stroke();
     }
+    // 5席時は右端のカップを左に置き、猫のタップ範囲を空ける。
+    const side = x+32 > L.neko.hit.x0 ? -1 : 1;
     // ストロー
     const sucking = cu.st === 'wait' && cu.cup.cur;
     c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(186,89,121,.8)'; c.lineWidth = cu.boost > 0 ? 4 : 3;
-    c.beginPath(); c.moveTo(x + 26, by + 22); c.lineTo(x + 26, L.ty1 + 2); c.lineTo(x, L.ty1 + 2); c.stroke();
+    c.beginPath(); c.moveTo(x + 26*side, by + 22); c.lineTo(x + 26*side, L.ty1 + 2); c.lineTo(nozzleX, L.ty1 + 2); c.stroke();
     // 吸われているゼリー
     if (sucking) {
       const j = cu.cup.cur, n = L.nozzle(i), k = clamp(1 - j.vol / Math.max(0.01, j.vol + 0.2), 0, 1);
@@ -419,7 +462,7 @@ export class Renderer {
     c.strokeStyle=INK; c.lineWidth=1.4; c.beginPath();
     c.arc(x,by+9,2.4,.2,2.94); c.stroke();
     // コップ（欲しい味の色で満ちていく。氷は上に白っぽく）
-    const cw = 16, ch = 22, cx = x + 24, cy = by + 44;
+    const cw = 16, ch = 22, cx = x + 24*side, cy = by + 44;
     c.fillStyle = 'rgba(255,255,255,.85)'; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.fill();
     let acc = 0;
     for (let t = 0; t < 5; t++) { const v = cu.cup.mix[t]; if (v <= 0) continue; const h = v / P.size * ch; c.fillStyle = rgb(FRUITS[t].jelly); c.fillRect(cx - cw / 2 + 1, cy - acc - h, cw - 2, h); acc += h; }
@@ -447,7 +490,14 @@ export class Renderer {
     for (const p of this.fx) {
       const a = clamp(p.life / p.max, 0, 1);
       c.globalAlpha = a;
-      if (p.type === 'drop') { c.fillStyle = p.col; ell(c, p.x, p.y, p.s, p.s); c.fill(); }
+      if (p.type === 'coin') {
+        c.save(); c.translate(p.x+p.dx*(1-a),p.y-p.height*4*a*(1-a));
+        c.scale(.32+.68*Math.abs(Math.cos(a*9)),1);
+        ell(c,0,0,6,7); c.fillStyle=COIN; c.fill();
+        c.strokeStyle='#b46317'; c.lineWidth=1.4; c.stroke();
+        c.fillStyle=CREAM; c.fillRect(-1,-4,2,7); c.restore();
+      }
+      else if (p.type === 'drop') { c.fillStyle = p.col; ell(c, p.x, p.y, p.s, p.s); c.fill(); }
       else if (p.type === 'shard') { c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.beginPath(); c.moveTo(0, -p.s * 1.6); c.lineTo(p.s, 0); c.lineTo(0, p.s * 1.6); c.lineTo(-p.s, 0); c.closePath(); c.fill(); c.restore(); }
       else if (p.type === 'spark') { c.strokeStyle = p.col; c.lineWidth = 1.2; const s = p.s * 1.8 * a; c.beginPath(); c.moveTo(p.x - s, p.y); c.lineTo(p.x + s, p.y); c.moveTo(p.x, p.y - s); c.lineTo(p.x, p.y + s); c.stroke(); }
       else if (p.type === 'ring') { c.globalAlpha = a * 0.8; c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, p.s * (1 - a) + 4, 0, 6.283); c.stroke(); }
@@ -460,7 +510,11 @@ export class Renderer {
     c.globalAlpha = 1; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const t of this.texts) {
       c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(74,29,58,.9)';
-      c.strokeText(t.s, t.x, t.y); c.fillStyle = t.col; c.fillText(t.s, t.x, t.y);
+      const w = Math.min(344,c.measureText(t.s).width);
+      const x = clamp(t.x,6+w/2,354-w/2);
+      const hop = this.reduce ? 0 : 10*Math.sin(Math.PI*clamp((1.1-t.life)*3,0,1));
+      const y = Math.max(t.size,t.y-hop);
+      c.strokeText(t.s,x,y,344); c.fillStyle=t.col; c.fillText(t.s,x,y,344);
     }
     if (g.tip) { // チュートリアルの吹き出し（仮）
       const tp = g.tip, ls = tp.s.split('\n'); c.font = `900 13px ${FONT}`;

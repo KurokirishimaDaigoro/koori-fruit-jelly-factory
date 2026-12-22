@@ -161,6 +161,7 @@ export class Game {
   endDay() {
     this.state = 'closing'; this.closeT = 0.9;
     this.tip = null; this.holdArm = -1; this.stockSel = -1; // 「そこまで」で吹き出しと選択中の枠を片づける（元ゲームと同じ）
+    TK.dropAllReach(this); // カップを取りに来ているお客さんも、そこでやめる（閉店中・結果画面に止まった輪を残さない）
     this.cleared = (!this.overflowed || CFG.queue.ovfMet === 'clear') && this.earned >= this.quota; // ovfMet: ノルマ後のあふれ（要判断27）
     this.emit('dayEnd', { cleared: this.cleared, overflow: this.overflowed });
   }

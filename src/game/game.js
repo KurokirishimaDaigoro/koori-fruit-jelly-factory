@@ -211,6 +211,7 @@ export class Game {
     const pd = this.stop > 0 ? 0 : dt; if (this.stop > 0) this.stop -= dt; // 手で切った瞬間は工場を一瞬止める（時計は止めない）
     PZ.stepPuzzle(this, dt);
     if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); }
+    TK.stepSpillFx(this, dt);
     TK.stepCustomers(this, dt);
     if (this.state === 'play') TK.stepTankFull(this, dt);
     if (this.lock > 0) this.lock -= dt;

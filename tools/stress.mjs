@@ -11,13 +11,17 @@ import { makeRng } from '../src/game/rng.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : d);
+for (let i = 0; i < args.length; i++) if (args[i] === '--set') { // --set a.b.c=値（比べる用。bot.mjs と同じ）
+  const [k, val] = args[i + 1].split('='), path = k.split('.'); let o = CFG; for (let j = 0; j < path.length - 1; j++) o = o[path[j]];
+  o[path[path.length - 1]] = val === 'true' ? true : val === 'false' ? false : isNaN(+val) ? val : +val;
+}
 const FIRST = +opt('first', 1), SEEDS = +opt('seeds', 24), FROM = +opt('from', 6), DAYS = +opt('days', 6), MODE = opt('parts', 'random');
 
 const stockVol = g => g.stocks.reduce((a, s) => a + (s ? s.vol : 0), 0);
 const cupVol = g => g.cust.reduce((a, c) => a + (c && (c.st === 'in' || c.st === 'wait') ? c.cup.vol + (c.cup.cur ? c.cup.cur.vol : 0) : 0), 0); // 売れた・帰った客のコップは soldVol / lostVol に入っている
 const tankVol = g => g.jelly.reduce((a, j) => a + j.vol, 0);
 const inv = g => tankVol(g) + cupVol(g) + stockVol(g);
-const out = g => g.stats.soldVol + g.stats.lostVol + g.stats.iceMelt + (g.stats.spillVol || 0); // spillVol: 受け口からあふれて消えた量
+const out = g => g.stats.soldVol + g.stats.lostVol + g.stats.iceMelt + (g.stats.spillVol || 0) + (g.stats.iceSpill || 0); // spillVol: 受け口からあふれて消えた量 / iceSpill: ふちより上の氷がこぼれた量
 const made = g => g.stats.jellyMade.reduce((a, b) => a + b, 0) + g.stats.iceMade;
 const fin = o => Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.vx ?? 0) && Number.isFinite(o.vy ?? 0);
 
@@ -36,7 +40,7 @@ function giveParts(g, rng) {
 }
 
 const problems = [], stalls = [];
-let steps = 0, sales = 0;
+let steps = 0, sales = 0, iceSpill = 0, spillSec = 0, days = 0;
 for (let s = FIRST; s < FIRST + SEEDS; s++) {
   const seed = s * 104729, g = new Game(seed), rng = makeRng(seed ^ 0x5bd1e995);
   g.start();
@@ -62,6 +66,7 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
         }
       }
       g.step(STEP); steps++;
+      if (g.state === 'play') g._iceCounted = false; else if (!g._iceCounted) { g._iceCounted = true; iceSpill += g.stats.iceSpill || 0; spillSec += g.stats.spillSec || 0; days++; }
       if (g.stats.sales > prevSales) { lastSale = g.time; sales += g.stats.sales - prevSales; }
       if (g.state === 'play') {
         const d = base + made(g) - inv(g) - out(g);
@@ -86,6 +91,7 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
   } catch (e) { fail('例外', { err: String(e.stack || e).split('\n').slice(0, 3).join(' | ') }); }
 }
 console.log(`パーツ ${MODE}・DAY${FROM}〜${FROM + DAYS - 1}・${SEEDS}シード: ${steps} 刻み、${sales} 杯`);
+console.log(`1日あたり: あふれ ${(spillSec / Math.max(1, days)).toFixed(1)} 秒、ふちからこぼれた氷 ${(iceSpill / Math.max(1, days)).toFixed(2)}（${days} 日）`);
 const uniq = new Map(); for (const p of problems) { const k = p.what; if (!uniq.has(k)) uniq.set(k, []); uniq.get(k).push(p); }
 if (!problems.length) console.log('問題なし');
 for (const [k, ps] of uniq) { console.log(`NG ${k}: ${ps.length} 件`); for (const p of ps.slice(0, 3)) console.log('   ', JSON.stringify(p)); }

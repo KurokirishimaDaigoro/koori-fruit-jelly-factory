@@ -48,7 +48,9 @@ export function computeLayout(G) {
   const n = G.seats;
   L.seatSp = Math.min(0.32, 0.95 / n);
   L.seatX = i => W * (0.5 + (i - (n - 1) / 2) * L.seatSp);
-  L.nozzle = i => ({ x: L.seatX(i), y: L.ty1 });
+  // 吸い込み口: 器の形（CFG.tank.bowl.on）ではボウルの底に並ぶ（ボウルの底→横長の管→各席のストロー）。前の箱では各席の真上
+  const BW = CFG.tank.bowl, sp = Math.min(34, (BW.bottom - 30) / Math.max(1, n - 1));
+  L.nozzle = BW.on ? i => ({ x: W / 2 + (i - (n - 1) / 2) * sp, y: L.ty1 }) : i => ({ x: L.seatX(i), y: L.ty1 });
   // まねきねこ（お店の右下すみ）。タップ判定もこの範囲
   L.neko = { x: W - 16, y: H - 22, hit: { x0: W - 32, y0: H - 46, x1: W, y1: H } };
   return L;

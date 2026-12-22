@@ -65,7 +65,24 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
           else if (r < 0.75 && g.coins >= g.gachaCost) { const p = g.buyGacha(); if (p) { g.takePart(p); if (g.pending) { if (rng.next() < 0.5) g.placePending(rng.int(g.slots.length)); else g.sellPending(); } } }
         }
       }
+      const spill0 = g.stats.spillSec, st0 = g.state, ex0 = g.state === 'play' ? TK.carryExcess(g) : 0;
       g.step(STEP); steps++;
+      // 境界の見張り（2026-12-23 追加）: 出来事を毎刻み受け取り、あふれの秒・閉店の回数・受け口・免除・行列の数を確かめる
+      { const ev = g.drainEvents(); let evSec = 0, ends = 0;
+        for (const e of ev) { if (e.type === 'spill') evSec += e.sec || 0; if (e.type === 'dayEnd') ends++; }
+        if (g.state === 'play' || st0 === 'play') {
+          if (Math.abs((g.stats.spillSec - (st0 === 'play' ? spill0 : 0)) - evSec) > 1e-6 && g.stats.spillSec >= spill0) fail('あふれの秒と出来事の秒が合わない', { stat: +(g.stats.spillSec - spill0).toFixed(4), ev: +evSec.toFixed(4) });
+          if (ends > 1) fail('1刻みに閉店が2回', { ends });
+          if (g.time < 0) fail('残り時間がマイナス', { time: g.time });
+        }
+        if (g.state === 'play') {
+          const over = TK.tankFlavorVol(g) - g.S.cap, deadTop = g.jelly.some(j => j.dead && !j.ice);
+          if (over > 0.05 && !deadTop) fail('受け口を超えたまま', { over: +over.toFixed(3) });
+          if ((g.spillFree || 0) < -1e-9) fail('免除がマイナス', { f: g.spillFree });
+          if (st0 === 'play' && (g.spillFree || 0) > ex0 + 1e-6) fail('免除が持ち越しの超えた分より多い', { f: +g.spillFree.toFixed(3), ex: +ex0.toFixed(3) }); // 刻みのはじめに carryExcess まで減らす作りなので、はじめの値と比べる
+          if (g.queue.length > TK.queueCap(g)) fail('行列がマスより多い', { n: g.queue.length, cap: TK.queueCap(g) });
+        }
+      }
       if (g.state === 'play') g._iceCounted = false; else if (!g._iceCounted) { g._iceCounted = true; iceSpill += g.stats.iceSpill || 0; spillSec += g.stats.spillSec || 0; days++; }
       if (g.stats.sales > prevSales) { lastSale = g.time; sales += g.stats.sales - prevSales; }
       if (g.state === 'play') {

@@ -16,7 +16,7 @@ export function quotaFor(day, ease = 0) {
   return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
 }
 
-const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, metAt: null, arrivals: 0, queueSum: 0, queueMax: 0 }); // queueSum: 行列の長さ×秒（平均を出す用） // metAt: ノルマを達成したときの残り秒（手応えの計測用）
+const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, spillVol: 0, spillSec: 0, aromaT: 0, idleT: 0, metAt: null, arrivals: 0, queueSum: 0, queueMax: 0 }); // queueSum: 行列の長さ×秒（平均を出す用） // metAt: ノルマを達成したときの残り秒（手応えの計測用）
 
 export class Game {
   // opts.tutorial: 最初の3ステップの吹き出しを出す / opts.tips: ワンショットの吹き出しを出す（どちらもボットは既定で出さない）
@@ -41,7 +41,7 @@ export class Game {
       own: {},
       slots: F.startCutters.slice(), slotAnim: F.startCutters.map(() => 0), nA: F.slotsA, nB: F.slotsB,
       gachaCost: CFG.gacha.cost,
-      seats: C.seats, cust: new Array(C.seats).fill(null), queue: [], arriveT: CFG.queue.first, queueWarned: false, queueLv: 0, queueLvT: 0, sirenT: 0, sirenN: 0, tankFull: false, overflowed: false,
+      seats: C.seats, cust: new Array(C.seats).fill(null), queue: [], arriveT: CFG.queue.first, queueWarned: false, queueLv: 0, queueLvT: 0, sirenT: 0, sirenN: 0, tankFull: false, aroma: 0, aromaOn: false, overflowed: false,
       pending: null, afterPlace: null, choices: null, cleared: false,
       hold: [], holdArm: -1, stocks: [], stockSel: -1,
       bladeAng: 0, beltPhase: 0, bladeHit: 0, stop: 0, lock: 0,
@@ -78,9 +78,10 @@ export class Game {
     if (gap > N.gapMin && gap < N.gapMax) nk.combo = (nk.gap > 0 && Math.abs(gap - nk.gap) <= nk.gap * N.tol) ? nk.combo + 1 : 1;
     else nk.combo = 1;
     nk.gap = gap; nk.last = this.t; nk.wave = 1;
-    if (nk.combo >= N.minCombo) nk.boost = Math.min(N.max, nk.boost + N.step);
+    const full = N.fullOn && this.tankFull; // 満杯中は効きやすい（案イ）
+    if (nk.combo >= N.minCombo) nk.boost = Math.min(full ? N.fullMax : N.max, nk.boost + N.step * (full ? N.fullStep : 1));
     this.stats.nekoTaps++;
-    this.emit('neko', { combo: nk.combo, boost: nk.boost });
+    this.emit('neko', { combo: nk.combo, boost: nk.boost, full });
     return true;
   }
   tapCustomer(i) { if (!this.canAct()) return false; return this.stockSel >= 0 ? TK.giveStock(this, this.stockSel, i) : TK.boostCust(this, i); }
@@ -193,7 +194,7 @@ export class Game {
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
-    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.overflowed = false;
+    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
     this.state = 'play';
     this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0, note: this.dayNote() });
     TU.onDayStart(this);
@@ -211,13 +212,14 @@ export class Game {
     PZ.stepPuzzle(this, dt);
     if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); }
     TK.stepCustomers(this, dt);
-    if (this.state === 'play') TK.stepTankFull(this);
+    if (this.state === 'play') TK.stepTankFull(this, dt);
     if (this.lock > 0) this.lock -= dt;
     if (FA.factoryFull(this)) this.stats.fullT += dt;
 
     { // まねきねこ: リズムが途切れると少しずつ戻る
       const N = CFG.neko, nk = this.neko; nk.wave = Math.max(0, nk.wave - dt * 3.2);
       if (this.t - nk.last > N.lapse) { nk.combo = 0; nk.boost = Math.max(0, nk.boost - dt * N.decay); }
+      if (nk.boost > N.max && !(N.fullOn && this.tankFull)) nk.boost = Math.max(N.max, nk.boost - dt * N.fullDecay); // 満杯が終わったら、ふつうの上限まで戻る
     }
     this.idleT += dt; this.hintT -= dt;
     if (this.hintT <= 0) { this.hint = PZ.bestGroup(this); this.hintT = 0.3; }
@@ -225,7 +227,8 @@ export class Game {
       this.pickT -= dt;
       if (this.pickT <= 0) {
         this.pickT = this.pickGap();
-        const bg = this.holdArm < 0 ? PZ.bestGroup(this, true) : null; // ホールド選択中は待つ（元ゲームと同じ）。満杯なら送れる味だけ返る（詰み解除の「盤面を動かすだけ」の手は自動では打たない）
+        let bg = this.holdArm < 0 ? PZ.bestGroup(this, true) : null; if (bg && PZ.overAim(this, bg.g)) bg = null; // 受け口からあふれる手は待つ
+        // ホールド選択中は待つ（元ゲームと同じ）。満杯なら送れる味だけ返る（詰み解除の「盤面を動かすだけ」の手は自動では打たない）
         if (bg && bg.frozen) { this.pickHalf = !this.pickHalf; if (!this.pickHalf) PZ.tapCell(this, bg.x, bg.y); }
         else if (bg) { this.pickHalf = false; PZ.tapCell(this, bg.x, bg.y); } else this.pickT = 0.5;
       }

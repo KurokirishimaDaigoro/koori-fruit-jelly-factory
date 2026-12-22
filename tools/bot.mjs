@@ -7,10 +7,11 @@
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
 //   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
+//   node tools/bot.mjs --give bell=2         # 開店前にパーツを持たせる（呼び込みベル2つ。カッター以外）
 //   node tools/bot.mjs --p unstick=wise      # 満杯の詰み解除の使い方（use=今まで／skip=使わない／wise=人らしく）
 //   node tools/bot.mjs --json out.json
 //   node tools/bot.mjs --profile expert --trace 31676 --days 2   # 1シードだけ、5秒ごとのゼリー受けと客を表示（詰まりの調査用）
-import { CFG } from '../src/game/config.js';
+import { CFG, PARTS } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
 
 const args = process.argv.slice(2);
@@ -25,6 +26,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--set') { opt.sets.push(v); i++; }
   else if (a === '--trace') { opt.trace = +v; i++; }
   else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
+  else if (a === '--give') { (opt.give ||= []).push(v); i++; } // --give bell=2: 開店前にパーツを持たせる（カッター以外）
   else if (a === '--verbose' || a === '-v') opt.verbose = true;
 }
 for (const s of opt.sets) { // a.b.c=値
@@ -39,12 +41,15 @@ const PROFILES = {
 // wait=ゼリー受けが半分以上たまっていて、足りない味が作れないときは手を止める（考えて打つ）
 // churn=wait で待ちはじめてこの秒数たっても欲しい味の手が出ないとき、いちばん害の少ない手（bestGroup）で盤面を動かす（人がやること）。
 //       0=待ち続ける（PR #3 までの挙動。--p churn=0 で再現）
+// target=受け口からあふれる形で、欲しい味でなくても ためておく量（受け口の何割まで。既定1＝ギリギリまで。0.5 で前の形と同じ「半分まで」）
+// fill=受け口からあふれる形での、ためる量の目安（ゼリー受け＋工場の中＋落ちる途中 が 受け口の何倍まで。工場の中は客が吸うあいだに減るので、
+//   1.5 でゼリー受けがほぼギリギリ＝いい匂いの帯。beginner は気にしない(9)、casual はおおざっぱ(2)。2026-12-23）
 // beginner と expert は 2026-12-21 に追加（目標難易度＝要判断10 の材料。既存3種の結果は変わらない）
-  beginner: { tap: 2.2, boost: 0, cut: 0, miss: 0.5, gacha: false, wait: false, pick: 'random' }, // 盤面を眺めながらゆっくり。ガチャを買わない、ごほうびは適当
-  casual: { tap: 1.6, boost: 0, cut: 0, miss: 0.35, gacha: true, wait: false },
-  normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true, churn: 2 },
-  good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true, churn: 2 },
-  expert: { tap: 0.5, boost: 0.6, cut: 0.7, miss: 0.0, gacha: true, wait: true, churn: 2, neko: 0.5 }, // 手が空いたらまねきねこも
+  beginner: { tap: 2.2, boost: 0, cut: 0, miss: 0.5, gacha: false, wait: false, pick: 'random', fill: 9 }, // 盤面を眺めながらゆっくり。ガチャを買わない、ごほうびは適当
+  casual: { tap: 1.6, boost: 0, cut: 0, miss: 0.35, gacha: true, wait: false, fill: 2 },
+  normal: { tap: 1.0, boost: 2.0, cut: 3.0, miss: 0.15, gacha: true, wait: true, churn: 2, fill: 1.5 },
+  good: { tap: 0.7, boost: 0.8, cut: 1.0, miss: 0.0, gacha: true, wait: true, churn: 2, fill: 1.5 },
+  expert: { tap: 0.5, boost: 0.6, cut: 0.7, miss: 0.0, gacha: true, wait: true, churn: 2, neko: 0.5, fill: 1.5 }, // 手が空いたらまねきねこも
 };
 // ごほうびの好み（左ほど優先）
 const PREF = ['pump', 'cut3', 'cut4', 'power', 'seat', 'rpm', 'arms', 'cut2', 'sign', 'bell', 'belt', 'stock', 'tank', 'rail', 'bench', 'pick', 'glass', 'wide', 'syn', 'hint', 'hold'];
@@ -77,6 +82,30 @@ function bestFor(g, P) {
   return { ...b, why: thaw || need[t] > 0.05 ? 'useful' : 'reshuffle' };
 }
 
+// 受け口からあふれる形（CFG.tank.spill.on）: ゼリー受け＋工場の中＋落ちてくる途中 ＋ この手の個数 が 受け口×fill を超える手は打たない。
+// fill=1 はギリギリをねらう、0.7 は安全めにためる、9 はあふれを気にしない。凍ったピースのタップ（氷で工場へ）は数えない
+// needOver=欲しい味の手なら、さらにこれだけ（フルーツの個数）あふれてもよい。既定3。0 は欲しい味でも あふれる手は打たない
+const projected = g => PZ.projectedVol(g);
+function overBrim(g, P, mv) {
+  if (!CFG.tank.spill.on) return false;
+  const p = g.grid[mv[0]][mv[1]]; if (!p || p.frozen) return false;
+  // 欲しい味（待っている客が足りない味）なら、needOver だけ あふれてもよい（少し時間を払っても客を待たせない）
+  const over = PZ.needBy(g)[p.t] > 0.05 ? (P.needOver ?? 3) : 0;
+  return projected(g) + PZ.findGroup(g, mv[0], mv[1]).length > (P.fill ?? 1) * g.S.cap + over + 1e-6;
+}
+
+// 欲しい味（待っている客に足りない味）の、いちばん大きいマッチ
+function bestNeeded(g) {
+  const need = PZ.needBy(g), seen = new Set(); let best = null, bs = 0;
+  for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
+    const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y)) continue;
+    const grp = PZ.findGroup(g, x, y); for (const [a, c] of grp) seen.add(a + ',' + c);
+    if (grp.length < 3 || need[p.t] <= 0.05) continue;
+    const sc = Math.min(need[p.t], grp.length) + grp.length * 0.1; if (sc > bs) { bs = sc; best = { x, y, g: grp }; }
+  }
+  return best;
+}
+
 function playDay(g, P, brain) {
   let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false, waitFrom = null;
   while (g.state === 'play' || g.state === 'closing') {
@@ -92,20 +121,27 @@ function playDay(g, P, brain) {
             const b = bestFor(g, P);
             if (b) {
               const fill = TK.tankFlavorVol(g) / g.S.cap, t = g.grid[b.x][b.y].t;
-              const useful = b.why === 'useful' || (b.why !== 'reshuffle' && (b.frozen || PZ.needBy(g)[t] > 0 || fill < 0.5));
-              if (!P.wait || useful) { mv = [b.x, b.y]; waitFrom = null; }
+              // 受け口からあふれる形では、target（受け口の何割）まで ためるのも役に立つ手（ギリギリ＝いい匂いをねらう）。前の形は半分まで
+              const room = CFG.tank.spill.on ? projected(g) + b.g.length <= (P.target ?? 1) * g.S.cap + 1e-6 : fill < 0.5;
+              const useful = b.why === 'useful' || (b.why !== 'reshuffle' && (b.frozen || PZ.needBy(g)[t] > 0 || room));
+              if (!useful && P.wait && CFG.tank.spill.on) { const nb = bestNeeded(g); if (nb) { mv = [nb.x, nb.y]; waitFrom = null; } } // ためる余地がないなら、欲しい味の手をさがす（前の形では満杯のとき本体がこれを選んでいた）
+              if (mv) {}
+              else if (!P.wait || useful) { mv = [b.x, b.y]; waitFrom = null; }
               else if (P.churn && (!full || b.why === 'reshuffle')) { // 待っている。長くなったら盤面を動かす（wise の詰み解除は満杯でも）
                 if (waitFrom === null) waitFrom = g.time;
                 else if (waitFrom - g.time >= P.churn) { mv = [b.x, b.y]; waitFrom = null; brain.churns++; }
               }
             } else waitFrom = null;
           }
+          if (mv && overBrim(g, P, mv)) mv = null; // 受け口からあふれる形: あふれそうな手は打たない（fill で加減）
           if (mv) { g.tapCell(mv[0], mv[1]); waitFrom = null; }
           idle = !mv;
         } else idle = true;
       }
+      if (idle) g.stats.idleT += STEP;
       // まねきねこ: 打つ手がない（いっぱい・作るものがない）あいだだけ、0.5秒の一定リズムでたたく（乱数は使わない）
-      if (P.neko && idle) { nekoT -= STEP; if (nekoT <= 0) { nekoT = P.neko; g.nekoTap(); } }
+      // nekoStop=k: 行列の危険度が段階k以上のあいだは、まねきねこをたたかない（人は行列が伸びたら客を呼ばない。0=いつでもたたく＝前と同じ）
+      if (P.neko && idle && !(P.nekoStop && g.queueLevel() >= P.nekoStop)) { nekoT -= STEP; if (nekoT <= 0) { nekoT = P.neko; g.nekoTap(); } }
       if (P.boost) {
         boostT -= STEP;
         if (boostT <= 0) {
@@ -154,6 +190,7 @@ function trace(g) {
 
 function runSeed(seed, P) {
   const g = new Game(seed), brain = { rng: g.rng, churns: 0 };
+  for (const s of opt.give || []) { const [id, n] = s.split('='), p = PARTS.find(q => q.id === id); for (let k = 0; k < (+n || 1); k++) g.applyPart(p); }
   g.start();
   const days = [];
   let retries = 0;
@@ -183,7 +220,7 @@ for (const name of profs) {
   out[name] = runs;
   // 日ごとの集計（その日の最初の挑戦）
   console.log(`\n=== ${name}  (tap ${P.tap}s, boost ${P.boost || '-'}s, cut ${P.cut || '-'}s, miss ${P.miss})  seeds=${opt.seeds} retries=${opt.retries}`);
-  console.log('day quota | 到達 初回クリア率 | 売上 中央(p25-p75) 比 | 杯 帰客 満杯秒 | ゼリー 氷 | 来客 行列平均 最大 あふれ% あふれ時刻');
+  console.log('day quota | 到達 初回クリア率 | 売上 中央(p25-p75) 比 | 杯 帰客 満杯秒 | ゼリー 氷 | 来客 行列平均 最大 あふれ% あふれ時刻 | こぼれ秒 匂い秒 手待ち秒');
   for (let d = 1; d <= opt.days; d++) {
     const first = runs.map(r => r.days.find(x => x.day === d)).filter(Boolean);
     if (!first.length) break;
@@ -191,7 +228,7 @@ for (const name of profs) {
     const med = e[e.length >> 1], p25 = e[Math.floor(e.length * 0.25)], p75 = e[Math.floor(e.length * 0.75)];
     const clr = first.filter(x => x.cleared).length / first.length;
     const avg = (f, a = first) => (a.reduce((s, x) => s + f(x), 0) / a.length);
-    console.log(`${String(d).padStart(3)} ${String(q).padStart(5)} | ${String(first.length).padStart(4)} ${(clr * 100).toFixed(0).padStart(6)}% | ${String(med).padStart(5)} (${p25}-${p75}) ${(med / q).toFixed(2)} | ${avg(x => x.cups).toFixed(1).padStart(4)} ${avg(x => x.stats.left).toFixed(1).padStart(4)} ${avg(x => x.stats.fullT).toFixed(1).padStart(5)} | ${avg(x => x.stats.jellyMade.reduce((a, b) => a + b, 0)).toFixed(1).padStart(5)} ${avg(x => x.stats.iceMade).toFixed(1).padStart(4)} | ${avg(x => x.stats.arrivals).toFixed(1).padStart(4)} ${avg(x => x.stats.queueSum / Math.max(1, CFG.dayLen - x.timeLeft)).toFixed(2).padStart(6)} ${avg(x => x.stats.queueMax).toFixed(1).padStart(4)} ${(first.filter(x => x.overflow).length / first.length * 100).toFixed(0).padStart(5)}% ${(() => { const o = first.filter(x => x.overflow); return o.length ? (CFG.dayLen - avg(x => x.timeLeft, o)).toFixed(0).padStart(4) + '秒' : '   -'; })()}`);
+    console.log(`${String(d).padStart(3)} ${String(q).padStart(5)} | ${String(first.length).padStart(4)} ${(clr * 100).toFixed(0).padStart(6)}% | ${String(med).padStart(5)} (${p25}-${p75}) ${(med / q).toFixed(2)} | ${avg(x => x.cups).toFixed(1).padStart(4)} ${avg(x => x.stats.left).toFixed(1).padStart(4)} ${avg(x => x.stats.fullT).toFixed(1).padStart(5)} | ${avg(x => x.stats.jellyMade.reduce((a, b) => a + b, 0)).toFixed(1).padStart(5)} ${avg(x => x.stats.iceMade).toFixed(1).padStart(4)} | ${avg(x => x.stats.arrivals).toFixed(1).padStart(4)} ${avg(x => x.stats.queueSum / Math.max(1, CFG.dayLen - x.timeLeft)).toFixed(2).padStart(6)} ${avg(x => x.stats.queueMax).toFixed(1).padStart(4)} ${(first.filter(x => x.overflow).length / first.length * 100).toFixed(0).padStart(5)}% ${(() => { const o = first.filter(x => x.overflow); return o.length ? (CFG.dayLen - avg(x => x.timeLeft, o)).toFixed(0).padStart(4) + '秒' : '   -'; })()} | ${avg(x => x.stats.spillSec || 0).toFixed(1).padStart(5)} ${avg(x => x.stats.aromaT || 0).toFixed(1).padStart(5)} ${avg(x => x.stats.idleT || 0).toFixed(1).padStart(5)}`);
   }
   const reach = runs.map(r => r.reached).sort((a, b) => a - b);
   console.log(`到達日 中央 ${reach[reach.length >> 1]}  最小 ${reach[0]}  最大 ${reach[reach.length - 1]}  (やり直し${opt.retries}回まで)`);

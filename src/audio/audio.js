@@ -77,6 +77,9 @@ export class Audio {
         case 'queueWarn': if (e.level === 1) this.tone(988, 988, 0.12, 0.05, 'triangle'); break;
         case 'leave': this.tone(420, 260, 0.25, 0.07, 'triangle', x); break;
         case 'fail': case 'full': this.tone(180, 120, 0.12, 0.1, 'triangle'); break;
+        // 仮: 受け口からあふれた（ぽたっ、低め。サイレンとは別の音色）／いい匂いに入った・外れた（やわらかい2音）
+        case 'spill': if (this.gate('spill', 160)) { this.tone(392 * m, 196 * m, 0.16, 0.08, 'sine', x); this.noise(0.08, 0.05, 'lowpass', 600, 1, x); } break;
+        case 'aroma': if (e.on) { this.tone(659, 659, 0.3, 0.05, 'sine', undefined, 0); this.tone(988, 988, 0.4, 0.05, 'sine', undefined, 0.12); } else this.tone(659, 523, 0.25, 0.035, 'sine'); break;
         case 'rankUp':
           [784,988,1175,1568,1976,2349].forEach((f,i)=>this.tone(f,f,.24,.065,'triangle',undefined,.24+i*.075));
           break;

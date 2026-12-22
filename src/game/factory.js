@@ -23,7 +23,8 @@ export function bodiesFull(g) { // 工場の中のフルーツが多すぎる
   for (const b of g.bodies) if (!b.ice) n++;
   return n > CFG.factory.maxBodies + (g.S.cap - CFG.tank.cap) * 2;
 }
-export function factoryFull(g) { return bodiesFull(g) || tankFlavorVol(g) >= g.S.cap - 0.5; }
+// 受け口からあふれる形（CFG.tank.spill.on）では、ゼリー受けが満杯でもパズルは止まらない。止まるのは工場の中のフルーツが多すぎるときだけ
+export function factoryFull(g) { return bodiesFull(g) || (!CFG.tank.spill.on && tankFlavorVol(g) >= g.S.cap - 0.5); }
 
 function splitBody(g, b, n, born, nx, ny, kick) {
   const nf = b.frac / n, out = [];

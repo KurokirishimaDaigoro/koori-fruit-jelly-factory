@@ -22,7 +22,7 @@ const title = page => page.evaluate(() => ({ modal: !document.getElementById('mo
 const bestShown = t => (t.text.match(/ベストスコア\s*(\S+)/) || [])[1] || null;
 const playSome = async (page, sec) => page.evaluate(async s => { // 見本の手をタップし続ける（ゲーム時間 s 秒）
   const PZ = await import('./src/game/puzzle.js'); const g = __kfj.g, t0 = g.time;
-  while (g.state === 'play' && t0 - g.time < s) { const b = PZ.bestGroup(g); if (b) g.tapCell(b.x, b.y); await new Promise(r => setTimeout(r, 120)); }
+  while (g.state === 'play' && t0 - g.time < s) { const b = PZ.bestGroup(g); if (b && !PZ.overAim(g, b.g)) g.tapCell(b.x, b.y); await new Promise(r => setTimeout(r, 120)); }
 }, sec);
 
 // 1. 途中の状態でリロード → タイトルから DAY 1、設定とチュートリアル完了は残る

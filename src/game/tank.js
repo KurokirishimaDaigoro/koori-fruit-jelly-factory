@@ -10,12 +10,40 @@ let nextId = 1;
 export const jellyR = (g, vol) => Math.max(4, CFG.tank.radius * Math.sqrt(vol) * Math.sqrt(Math.max(0.5, CFG.tank.cap / g.S.cap)));
 
 export function spawnJelly(g, t, ice, vol, x) {
-  const L = g.L, r = jellyR(g, vol);
+  const L = g.L;
+  // 受け口からあふれる: 新しいゼリーはいつも入る（置ける量は無限）。受け口（g.S.cap）を超えた分は、いちばん上にあるゼリーから
+  // あふれて消え、あふれた量×secPer 秒だけ残り時間が減る。上のゼリーが消えるので、つまった味を「あふれさせて流す」こともできる（時間と引きかえ）
+  if (!ice && CFG.tank.spill.on && g.state === 'play') spillOver(g, tankFlavorVol(g) + vol - g.S.cap);
+  const r = jellyR(g, vol);
   g.jelly.push({
     id: nextId++, t, ice, vol, r, x: clamp(x, L.tx0 + r, L.jarR - r), y: L.ty0 - r * 0.5,
     vx: g.rng.range(-20, 20), vy: CFG.tank.spawnVy, born: 0,
     wob: 0, wobV: 0, landed: false, dead: false,
   });
+}
+
+function spillOver(g, over) {
+  if (over <= 1e-3) return;
+  const sec = over * CFG.tank.spill.secPer;
+  g.time = Math.max(0, g.time - sec);
+  g.stats.spillSec += sec;
+  const top = g.jelly.filter(j => !j.ice && !j.dead).sort((a, b) => a.y - b.y); // 吸われている途中（dead）は残す
+  for (const j of top) {
+    if (over <= 1e-3) break;
+    let k = Math.min(j.vol, over); over -= k; if (j.vol - k < 0.02) k = j.vol; // 小さすぎる残りは一緒に消す
+    j.vol -= k; g.stats.spillVol += k; // spillVol は実際に消えた量
+    g.emit('spill', { x: j.x, y: j.y, t: j.t, vol: k, sec: k * CFG.tank.spill.secPer });
+    if (j.vol < 1e-6) j.gone = true; else j.r = jellyR(g, j.vol);
+  }
+  g.jelly = g.jelly.filter(j => !j.gone);
+  // 上にあるのが全部吸われている途中なら、あふれた分はそのまま（時間だけ減る）
+}
+
+// 受け口の高さ（論理座標の y）。受け口ぴったりまで入れたとき、ゼリーの山の高いところがだいたい来る高さ（ゼリーの面積÷ゼリー受けの幅 ×2。
+// 2026-12-23 に積んで測った値に合わせた）。大型ゼリー受けで容量が増えても、ゼリーが小さくなるので 28 までは同じ高さ。描画用
+export function brimY(g) {
+  const L = g.L, R = CFG.tank.radius, area = Math.PI * R * R * Math.max(0.5 * g.S.cap, CFG.tank.cap);
+  return L.ty1 - Math.min(L.ty1 - L.ty0 - 6, 2 * area / (L.tx1 - L.tx0));
 }
 
 export function tankFlavorVol(g) { let v = 0; for (const j of g.jelly) if (!j.ice) v += j.vol; return v; }
@@ -132,7 +160,14 @@ function returnJelly(g, t, ice, vol, x, y) {
 // ---- 行列 ----
 export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0);
 // 警告の段階 0〜3（埋まった割合が CFG.queue.warn の何番目まで来たか）
-export function queueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
+// 行列の危険度の段階。上がるのはしきい値ちょうど、下がるのはしきい値より warnHyst 下まで減ってから（客が1人座るたびに段階が上下してサイレンが強に戻るのを防ぐ）
+export function rawQueueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
+export function queueLevel(g) {
+  const W = CFG.queue.warn, f = g.queue.length / queueCap(g), raw = rawQueueLevel(g); let lv = g.queueLv || 0;
+  if (raw >= lv) return raw;
+  while (lv > raw && f < W[lv - 1] - CFG.queue.warnHyst) lv--;
+  return lv;
+}
 // いまの来客間隔（平均、秒）。DAY ごとに短く、1日のうちでも閉店に向けて短く。ベル・おまつり・もう一度のおまけを掛ける
 export function arriveGap(g) {
   const Q = CFG.queue;
@@ -157,7 +192,7 @@ export function stepQueue(g, dt) {
   if (g.state !== 'play') return;
   seatFromQueue(g);
   if (g.started || g.day > 1) { // DAY1 は最初の1手まで来客も止める（時計と同じ）
-    g.arriveT -= dt * (1 + g.neko.boost); // まねきねこで来客が速くなる（売れる回数も、あふれる危険もふえる）
+    g.arriveT -= dt * (1 + g.neko.boost + g.aroma * CFG.aroma.boost); // まねきねこと、いい匂い（ギリギリ）で来客が速くなる（売れる回数も、あふれる危険もふえる）
     if (g.arriveT <= 0) { g.arriveT = arriveGap(g) * g.rng.range(CFG.queue.jitter[0], CFG.queue.jitter[1]); arrive(g); if (g.state !== 'play') return; }
   }
   seatFromQueue(g);
@@ -191,9 +226,16 @@ function stepQueueAlarm(g, dt) {
 }
 
 // ゼリー受けの満杯（パズルが止まる状態）。変わった瞬間だけ tankFull {on}。行列の危険とは別の知らせで、サイレンは使わない
-export function stepTankFull(g) {
+export function stepTankFull(g, dt) {
   const v = tankFlavorVol(g), on = g.tankFull ? v >= g.S.cap - 1 : v >= g.S.cap - 0.5; // 0.5 の幅で出たり消えたりしない
   if (on !== g.tankFull) { g.tankFull = on; g.emit('tankFull', { on, vol: v, cap: g.S.cap }); }
+  // いい匂い（ギリギリ）: 受け口の from 以上で入り、off 未満で外れる。強さ g.aroma（0〜1）はなめらかに上下
+  const A = CFG.aroma, f = v / g.S.cap;
+  if (!A.on) { g.aroma = 0; g.aromaOn = false; return; }
+  const inZone = g.aromaOn ? f >= A.off : f >= A.from;
+  if (inZone !== g.aromaOn) { g.aromaOn = inZone; g.emit('aroma', { on: inZone, fill: f }); }
+  g.aroma = clamp(g.aroma + (inZone ? A.rise : -A.fall) * dt, 0, 1);
+  if (inZone) g.stats.aromaT += dt;
 }
 
 export function stepCustomers(g, dt) {

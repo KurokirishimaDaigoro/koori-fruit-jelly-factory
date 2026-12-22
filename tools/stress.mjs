@@ -17,7 +17,7 @@ const stockVol = g => g.stocks.reduce((a, s) => a + (s ? s.vol : 0), 0);
 const cupVol = g => g.cust.reduce((a, c) => a + (c && (c.st === 'in' || c.st === 'wait') ? c.cup.vol + (c.cup.cur ? c.cup.cur.vol : 0) : 0), 0); // 売れた・帰った客のコップは soldVol / lostVol に入っている
 const tankVol = g => g.jelly.reduce((a, j) => a + j.vol, 0);
 const inv = g => tankVol(g) + cupVol(g) + stockVol(g);
-const out = g => g.stats.soldVol + g.stats.lostVol + g.stats.iceMelt;
+const out = g => g.stats.soldVol + g.stats.lostVol + g.stats.iceMelt + (g.stats.spillVol || 0); // spillVol: 受け口からあふれて消えた量
 const made = g => g.stats.jellyMade.reduce((a, b) => a + b, 0) + g.stats.iceMade;
 const fin = o => Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.vx ?? 0) && Number.isFinite(o.vy ?? 0);
 
@@ -49,7 +49,7 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
       const prevSales = g.stats.sales; // 入力の前に取る（ゼリーカップを渡すと、その場で売れる）
       if (g.state === 'play') {
         // 上手な人くらいの手: 見本の手、客タップ、手動カット、ホールドとゼリーカップもときどき
-        if ((tapT -= STEP) <= 0) { tapT = rng.range(0.35, 0.7); const b = PZ.bestGroup(g); if (b) g.tapCell(b.x, b.y); }
+        if ((tapT -= STEP) <= 0) { tapT = rng.range(0.35, 0.7); const b = PZ.bestGroup(g); if (b && !(rng.next() < 0.7 && PZ.overAim(g, b.g))) g.tapCell(b.x, b.y); } // 受け口からあふれる手は7割がた待つ（ときどき あふれさせる）
         if ((boostT -= STEP) <= 0) { boostT = rng.range(0.4, 1); const i = g.cust.findIndex(c => c && c.st === 'wait' && c.cup.cur); if (i >= 0) g.tapCustomer(i); }
         if ((cutT -= STEP) <= 0) { cutT = rng.range(0.5, 1.2); const b = g.bodies.find(b => !b.ice && b.frac >= 0.5); if (b) g.cut(b.x - 20, b.y, b.x + 20, b.y, null); }
         if ((toolT -= STEP) <= 0) {

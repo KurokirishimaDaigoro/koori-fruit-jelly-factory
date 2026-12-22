@@ -54,7 +54,7 @@
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
 | `stockFill` / `stockSel` / `stockShort` | k, t, ice | ゼリーカップ（渡したときは `sale`） |
-| `neko` | combo, boost | まねきねこをタップした（combo≥3 で♪、音は元の sfxNeko） |
+| `neko` | combo, boost, full | まねきねこをタップした（combo≥3 で♪、音は元の sfxNeko）。full=満杯中で強い効き（案イの試作。既定は `CFG.neko.fullOn: false` なので、ふだんは false） |
 | `tip` / `tutDone` | key | ワンショットの吹き出しが出た／チュートリアル完了（main.js が保存） |
 
 ## 警告の受け持ち（2026-12-23 Opus。PR #8 の「待機列の危険度通知はどのイベントを使うか」への答え）

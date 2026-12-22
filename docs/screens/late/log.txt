@@ -1,13 +1,16 @@
-DAY9 開店 {"day":9,"st":"play","t":75,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":54,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
-  {"day":9,"st":"play","t":74.9,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":54,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
-  {"day":9,"st":"play","t":67.2,"earned":16,"quota":881,"fest":true,"cap":38,"vol":6,"brimPx":54,"aroma":0,"spill":0,"q":5,"qcap":24,"lv":0,"jelly":12}
-  {"day":9,"st":"play","t":57.7,"earned":243,"quota":881,"fest":true,"cap":38,"vol":27.4,"brimPx":54,"aroma":0,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":56}
-いい匂い {"day":9,"st":"play","t":54.7,"earned":315,"quota":881,"fest":true,"cap":38,"vol":33.4,"brimPx":54,"aroma":0.85,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":70}
-  {"day":9,"st":"play","t":48.3,"earned":527,"quota":881,"fest":true,"cap":38,"vol":33.6,"brimPx":54,"aroma":1,"spill":0,"q":10,"qcap":24,"lv":0,"jelly":75}
-  {"day":9,"st":"play","t":39.1,"earned":869,"quota":881,"fest":true,"cap":38,"vol":31.7,"brimPx":54,"aroma":1,"spill":0,"q":14,"qcap":24,"lv":1,"jelly":75}
-行列の警告 {"day":9,"st":"play","t":33.9,"earned":1079,"quota":881,"fest":true,"cap":38,"vol":32,"brimPx":54,"aroma":1,"spill":0,"q":17,"qcap":24,"lv":2,"jelly":74}
-  {"day":9,"st":"play","t":30,"earned":1216,"quota":881,"fest":true,"cap":38,"vol":29.4,"brimPx":54,"aroma":1,"spill":0,"q":18,"qcap":24,"lv":2,"jelly":66}
-DAY9 の終わり {"day":9,"st":"closing","t":23,"earned":1452,"quota":881,"fest":true,"cap":38,"vol":30,"brimPx":54,"aroma":1,"spill":0,"q":24,"qcap":24,"lv":3,"jelly":60}
-結果画面: 行列があふれて閉店… / 9日目：のこり 23秒で お客さんが 24人をこえた / 売上 1452 / ノルマ 881 / 路地裏の人気屋台 / 次のランクまで あと 40 杯 / スコア 15170（ベスト 15170） / 9日目 をもう一度 / パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします / 1日目 からはじめる
-次の日 {"day":9,"st":"play","t":64,"earned":222,"quota":749,"fest":true,"cap":38,"vol":31.9,"brimPx":54,"aroma":1,"spill":0,"q":2,"qcap":24,"lv":0,"jelly":69}
+取り付けたカッター {"slots":[2,2,null,2,null],"own":{"tank":4,"bell":2,"bench":2,"cut2":2,"pick":2,"power":3,"belt":3},"pending":false}
+DAY9 開店 {"day":9,"st":"play","t":75,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":61,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":74.9,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":61,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":67.9,"earned":16,"quota":881,"fest":true,"cap":38,"vol":5.8,"brimPx":61,"aroma":0,"spill":0,"q":3,"qcap":24,"lv":0,"jelly":18}
+  {"day":9,"st":"play","t":59.7,"earned":112,"quota":881,"fest":true,"cap":38,"vol":24,"brimPx":61,"aroma":0,"spill":0,"q":5,"qcap":24,"lv":0,"jelly":77}
+いい匂い {"day":9,"st":"play","t":56.9,"earned":228,"quota":881,"fest":true,"cap":38,"vol":31.1,"brimPx":61,"aroma":0.85,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":103}
+  {"day":9,"st":"play","t":51,"earned":413,"quota":881,"fest":true,"cap":38,"vol":33.9,"brimPx":61,"aroma":1,"spill":0,"q":8,"qcap":24,"lv":0,"jelly":110}
+  {"day":9,"st":"play","t":43.2,"earned":663,"quota":881,"fest":true,"cap":38,"vol":28.4,"brimPx":61,"aroma":1,"spill":0,"q":13,"qcap":24,"lv":1,"jelly":101}
+  {"day":9,"st":"play","t":35.1,"earned":971,"quota":881,"fest":true,"cap":38,"vol":28,"brimPx":61,"aroma":0,"spill":0,"q":13,"qcap":24,"lv":1,"jelly":88}
+  {"day":9,"st":"play","t":27.1,"earned":1241,"quota":881,"fest":true,"cap":38,"vol":33.3,"brimPx":61,"aroma":1,"spill":0,"q":15,"qcap":24,"lv":1,"jelly":101}
+行列の警告 {"day":9,"st":"play","t":26,"earned":1306,"quota":881,"fest":true,"cap":38,"vol":31.8,"brimPx":61,"aroma":1,"spill":0,"q":17,"qcap":24,"lv":2,"jelly":106}
+  {"day":9,"st":"play","t":18.7,"earned":1561,"quota":881,"fest":true,"cap":38,"vol":30.9,"brimPx":61,"aroma":1,"spill":0,"q":24,"qcap":24,"lv":3,"jelly":93}
+DAY9 の終わり {"day":9,"st":"closing","t":17,"earned":1619,"quota":881,"fest":true,"cap":38,"vol":30.5,"brimPx":61,"aroma":1,"spill":0,"q":24,"qcap":24,"lv":3,"jelly":91}
+結果画面: 行列があふれて閉店… / 9日目：のこり 18秒で お客さんが 24人をこえた / 売上 1619 / ノルマ 881 / 路地裏の人気屋台 / 次のランクまで あと 32 杯 / スコア 16740（ベスト 16740） / 9日目 をもう一度 / パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします / 1日目 からはじめる
+次の日 {"day":9,"st":"play","t":64.1,"earned":345,"quota":749,"fest":true,"cap":38,"vol":29.7,"brimPx":61,"aroma":1,"spill":0,"q":1,"qcap":24,"lv":0,"jelly":78}
 コンソールエラー 0 

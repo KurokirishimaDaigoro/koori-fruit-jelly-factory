@@ -1,0 +1,17 @@
+  {"t":75,"vol":0,"cap":14,"aroma":0,"on":false,"spillSec":0,"arrivals":0,"earned":0,"state":"play"}
+  {"t":69.8,"vol":0,"cap":14,"aroma":0,"on":false,"spillSec":0,"arrivals":1,"earned":0,"state":"play"}
+  {"t":64.1,"vol":5,"cap":14,"aroma":0,"on":false,"spillSec":0,"arrivals":3,"earned":9,"state":"play"}
+いい匂い {"t":60.1,"vol":12,"cap":14,"aroma":0.8,"on":true,"spillSec":0,"arrivals":4,"earned":30,"state":"play"}
+  {"t":57.7,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":0.2,"arrivals":4,"earned":39,"state":"play"}
+あふれた {"t":56.8,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":0.7,"arrivals":4,"earned":39,"state":"play"}
+  {"t":49.8,"vol":13.5,"cap":14,"aroma":1,"on":true,"spillSec":2.7,"arrivals":6,"earned":57,"state":"play"}
+  {"t":42.4,"vol":13,"cap":14,"aroma":1,"on":true,"spillSec":4.7,"arrivals":8,"earned":67,"state":"play"}
+  {"t":35.9,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":6.2,"arrivals":9,"earned":87,"state":"play"}
+  {"t":30.1,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":7.4,"arrivals":10,"earned":97,"state":"play"}
+  {"t":24.6,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":8.2,"arrivals":12,"earned":106,"state":"play"}
+  {"t":18.9,"vol":11.5,"cap":14,"aroma":1,"on":true,"spillSec":8.7,"arrivals":15,"earned":115,"state":"play"}
+  {"t":12.9,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":9.7,"arrivals":17,"earned":124,"state":"play"}
+  {"t":5.2,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":12.4,"arrivals":19,"earned":133,"state":"play"}
+1日の終わり {"t":0,"vol":12,"cap":14,"aroma":1,"on":true,"spillSec":13.1,"arrivals":22,"earned":179,"state":"closing"}
+イベント {"siren":0,"spill":53,"aroma":1,"tankFull":16,"full":0}
+コンソールエラー 0 

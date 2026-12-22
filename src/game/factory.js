@@ -32,7 +32,7 @@ function splitBody(g, b, n, born, nx, ny, kick) {
   for (let k = 0; k < n; k++) {
     const o = k - (n - 1) / 2;
     const p = mkBody(g, b.t, b.frozen, nf, b.x + (nx ? nx * o * b.r * 0.9 : o * b.r * 0.9), b.y + (ny ? ny * o * b.r * 0.9 : 0));
-    p.mask = b.mask;
+    p.mask = b.mask; p.carry = b.carry; // carry: 前の日から持ち越したフルーツ（g.spillFree 用）
     p.vx = b.vx * 0.6 + (nx ? nx * o * 70 : o * 46);
     p.vy = -g.rng.range(70, 130) + (ny ? ny * o * 40 : 0);
     p.va = g.rng.range(-6, 6);
@@ -182,7 +182,7 @@ export function stepFactory(g, dt) {
     if (s.d <= 0) {
       s.done = true;
       if (CFG.tank.spill.on && overFull(g)) { crushOver(g, s); continue; }
-      const b = mkBody(g, s.t, s.frozen, 1, clamp(s.x, L.A0 + L.R + 4, L.A1 - 8), L.fy - L.R); b.vy = 60; g.bodies.push(b);
+      const b = mkBody(g, s.t, s.frozen, 1, clamp(s.x, L.A0 + L.R + 4, L.A1 - 8), L.fy - L.R); b.vy = 60; b.carry = s.carry; g.bodies.push(b);
     }
   }
   g.spawnQ = g.spawnQ.filter(s => !s.done);

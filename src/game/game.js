@@ -13,7 +13,7 @@ export const STEP = 1 / 60;
 
 export function quotaFor(day, ease = 0) {
   const q = CFG.quota, d = day;
-  return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
+  return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2) + (q.d || 0) * (d - 1) * (d - 2) * (d - 3) / 6) * CFG.wave[d % 3] * (1 - ease)));
 }
 
 const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, spillVol: 0, spillSec: 0, aromaT: 0, idleT: 0, metAt: null, arrivals: 0, queueSum: 0, queueMax: 0 }); // queueSum: 行列の長さ×秒（平均を出す用） // metAt: ノルマを達成したときの残り秒（手応えの計測用）
@@ -193,6 +193,11 @@ export class Game {
     this.quota = quotaFor(this.day, this.ease); this.earned = 0; this.dayCups = 0; this.time = CFG.dayLen;
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
+    // 前の日から持ち越したゼリー受け・工場の中・落ちる途中で、受け口を超える分は、あふれても時間を減らさない（CFG.tank.spill.carryFree）
+    // 免除は「持ち越した分があふれる」ときだけ。いま工場にある・落ちる途中のものに carry の印を付け、毎刻み TK.carryExcess まで減らす
+    // （持ち越した分が飲まれたりすくわれたりして減ったら、残りの免除もそこで消える。後で作ったゼリーのあふれには使わない）
+    for (const b of this.bodies) b.carry = true; for (const q of this.spawnQ) q.carry = true;
+    this.spillFree = CFG.tank.spill.on && CFG.tank.spill.carryFree ? TK.carryExcess(this) : 0;
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
     this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
     this.state = 'play';
@@ -210,6 +215,7 @@ export class Game {
     this.pt += dt;
     const pd = this.stop > 0 ? 0 : dt; if (this.stop > 0) this.stop -= dt; // 手で切った瞬間は工場を一瞬止める（時計は止めない）
     PZ.stepPuzzle(this, dt);
+    if (this.spillFree > 0) this.spillFree = Math.min(this.spillFree, TK.carryExcess(this));
     if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); }
     TK.stepSpillFx(this, dt);
     TK.stepCustomers(this, dt);

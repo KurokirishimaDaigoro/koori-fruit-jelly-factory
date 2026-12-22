@@ -14,6 +14,8 @@ export const TIPS = {
   full: 'ゼリー受けがいっぱい！ お客さんの欲しい味を作ろう\nまねきねこを リズムよくタップすると お客さんが来る',
   aroma: 'いい匂い！ ボウルのふちギリギリまでためると\nお客さんが来やすくなる',
   spill: 'ふちからあふれた！ 残り時間がへった\nギリギリで止めよう',
+  spillBack: k => `今日から あふれると 時間のへり方が もとどおり（${k}倍）\nふちのギリギリで止めよう`,
+  spillEarly: n => `ふちからあふれた！ 残り時間がへった\nはじめの${n}日は へり方が少なめ。ギリギリで止めよう`,
   queue: '行列があふれそう！ あふれると閉店\nお客さんをタップして 早く売ろう',
   newFruit: t => `新しいフルーツ「${FRUITS[t].name}」が登場！`,
 };
@@ -26,6 +28,9 @@ export function onDayStart(g) {
   const L = g.L;
   if (g.day === CFG.puzzle.frozenFrom) once(g, 'frozen', TIPS.frozen, L.fy + 24, 7);
   if (g.day === CFG.puzzle.typesFrom) once(g, 'newFruit', TIPS.newFruit(CFG.puzzle.typesEarly), L.fy + 24, 4);
+  // 要判断25: 序盤（early.days まで）はあふれの罰が軽い。軽さが終わる日の開店で一度だけ知らせる（その日にほかの吹き出しが出ていなければ）
+  const E = CFG.tank.spill.early;
+  if (CFG.tank.spill.on && E.days > 0 && E.mul < 1 && g.day === E.days + 1 && !g.tip) once(g, 'spillBack', TIPS.spillBack(Math.round(1 / E.mul)), L.fBot - 26, 5);
 }
 
 export function stepTutorial(g, dt) {
@@ -48,7 +53,7 @@ export function stepTutorial(g, dt) {
   } else if (g.tips) {
     if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
     else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4); // 前の形（CFG.tank.spill.on=false）のときだけ。あふれる形では factoryFull は false
-    else if (g.stats.spillVol > 0) once(g, 'spill', TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）
+    else if (g.stats.spillVol > 0) once(g, 'spill', g.day <= CFG.tank.spill.early.days ? TIPS.spillEarly(CFG.tank.spill.early.days) : TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）。序盤（要判断25）はへり方が少ないことも言う
     else if (g.aromaOn) once(g, 'aroma', TIPS.aroma, L.fBot - 26, 4);
   }
   // 行列の警告（段階2以上）の帯は工場の上のはし（fy+6〜fy+26）に出る。吹き出しがそこにかかるなら下へずらす

@@ -1,0 +1,14 @@
+大型ゼリー受け 0つ {"day":1,"st":"play","t":63.1,"earned":9,"quota":63,"cap":14,"vol":12.5,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 1つ {"day":1,"st":"play","t":62.8,"earned":9,"quota":63,"cap":20,"vol":17.5,"rim":258,"depth":52,"rimY":496,"aroma":0.7,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 2つ {"day":1,"st":"play","t":61.3,"earned":19,"quota":63,"cap":26,"vol":22.5,"rim":294,"depth":55,"rimY":493,"aroma":0.5,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 3つ {"day":1,"st":"play","t":58.3,"earned":39,"quota":63,"cap":32,"vol":27.5,"rim":322,"depth":57,"rimY":491,"aroma":1,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+大型ゼリー受け 4つ {"day":1,"st":"play","t":60,"earned":28,"quota":63,"cap":38,"vol":32.5,"rim":336,"depth":61,"rimY":487,"aroma":0.27,"spill":0,"fx":0,"q":0,"qcap":20,"lv":0,"modal":false}
+あふれ・いい匂い・行列の警告が同時 {"day":9,"st":"play","t":57.1,"earned":132,"quota":881,"cap":14,"vol":13.5,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0.5,"fx":1,"q":14,"qcap":20,"lv":2,"modal":false}
+ポーズ: 止まっている間 53.6→53.6、つづけたあと 53.6→43.7、モーダル false
+結果 {"day":9,"st":"result","t":36.1,"earned":228,"quota":881,"cap":14,"vol":14,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":17.1,"fx":4,"q":20,"qcap":20,"lv":3,"modal":true} 行列があふれて閉店… / 9日目：のこり 37秒で お客さんが 20人をこえた / 売上 228 / ノルマ 881 / はじめての屋台 / 次のランクまで あと 20 杯 / スコア 2280（ベスト 2280） / 9日目 をもう一度 
+もう一度 {"day":9,"st":"play","t":74,"earned":0,"quota":749,"cap":14,"vol":13,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0,"fx":2,"q":0,"qcap":20,"lv":0,"modal":false}
+もう一度のあと4秒 {"day":9,"st":"play","t":69.8,"earned":138,"quota":749,"cap":14,"vol":12.5,"rim":207,"depth":50,"rimY":498,"aroma":1,"spill":0,"fx":1,"q":4,"qcap":20,"lv":0,"modal":false}
+DAY2 の開店の吹き出し "凍ったピースは となりでマッチすると解凍\nタップすると氷のまま工場へ。霜は広がる！" / DAY3 "今日から あふれると 時間のへり方が もとどおり（3倍）\nふちのギリギリで止めよう"
+1ぶんあふれたときに減る秒 {"DAY2":0.49,"DAY3":1.5}
+イベント {"siren":0,"spill":2,"full":0,"sirenWhileSpill":0,"sirenWhileTankFull":0}
+コンソールエラー 0 

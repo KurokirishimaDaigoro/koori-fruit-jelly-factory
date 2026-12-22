@@ -64,25 +64,32 @@ export function stepSpillFx(g, dt) {
   g.spillFx = g.spillFx.filter(p => p.life < 1.1 && p.y < g.L.H + 20);
 }
 
-function spillOver(g, over) {
+function spillOver(g, over, back) {
   if (over <= 1e-3) return;
-  // 前の日から持ち越した分（g.spillFree、beginDay で決める）があふれるのは、時間を減らさない
-  const free = Math.min(over, g.spillFree || 0); if (free > 0) { g.spillFree -= free; g.stats.spillFree = (g.stats.spillFree || 0) + free; }
-  const E = CFG.tank.spill.early, sec = (over - free) * CFG.tank.spill.secPer * (g.day <= E.days ? E.mul : 1);
-  const over0 = over;
+  // 上から消す量を先に決める（小さすぎる残りは一緒に消す。吸われている途中＝dead は残す）
+  const top = g.jelly.filter(j => !j.ice && !j.dead).sort((a, b) => a.y - b.y), plan = [];
+  let rest = over, removed = 0;
+  for (const j of top) {
+    if (rest <= 1e-3) break;
+    let k = Math.min(j.vol, rest); rest -= k; if (j.vol - k < 0.02) k = j.vol;
+    plan.push([j, k]); removed += k;
+  }
+  // 罰は実際にこぼれた分だけ（上が全部吸われている途中で残った分は、次にこぼれたときに数える。2重に数えない）
+  // back: 客のコップから受けへ戻ったゼリーで超えた分（もともと受けにあったもの）は、時間を減らさない
+  const base = Math.min(over, removed);
+  const free = back ? base : Math.min(base, g.spillFree || 0);
+  if (free > 0) { if (!back) g.spillFree -= free; g.stats.spillFree = (g.stats.spillFree || 0) + free; }
+  // 前の日から持ち越した分（g.spillFree、beginDay で決める）があふれるのも、時間を減らさない
+  const E = CFG.tank.spill.early, sec = (base - free) * CFG.tank.spill.secPer * (g.day <= E.days ? E.mul : 1);
   g.time = Math.max(0, g.time - sec);
   g.stats.spillSec += sec;
-  const top = g.jelly.filter(j => !j.ice && !j.dead).sort((a, b) => a.y - b.y); // 吸われている途中（dead）は残す
-  for (const j of top) {
-    if (over <= 1e-3) break;
-    let k = Math.min(j.vol, over); over -= k; if (j.vol - k < 0.02) k = j.vol; // 小さすぎる残りは一緒に消す
+  for (const [j, k] of plan) {
     j.vol -= k; g.stats.spillVol += k; // spillVol は実際に消えた量
     const p = spillFx(g, j, k);
-    g.emit('spill', { x: p.x, y: p.y, t: j.t, vol: k, sec: k * sec / Math.max(1e-6, over0) });
+    g.emit('spill', { x: p.x, y: p.y, t: j.t, vol: k, sec: sec * k / Math.max(1e-6, removed) }); // 出来事の秒の合計 = 減った秒
     if (j.vol < 1e-6) j.gone = true; else j.r = jellyR(g, j.vol);
   }
   g.jelly = g.jelly.filter(j => !j.gone);
-  // 上にあるのが全部吸われている途中なら、あふれた分はそのまま（時間だけ減る）
 }
 
 // 受け口の高さ（論理座標の y）。器の形（bowl.on）では、ボウルのふちの高さ。描画用
@@ -165,8 +172,10 @@ function releaseCur(g, cu, i) {
   const j = cu.cup.cur; if (!j) return;
   cu.cup.cur = null;
   // 吸いきれなかった残りはタンクへ戻す。つかんだときの dead を外さないと次の stepTank で消えてしまう
-  if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; j.dead = false; g.jelly.push(j); }
+  if (j.vol > 1e-3) { const n = g.L.nozzle(i); j.x = n.x; j.y = n.y - j.r - 2; j.vx = 0; j.vy = -80; j.suck = -1; j.dead = false; g.jelly.push(j); spillBack(g); }
 }
+// 客のコップから受けへ戻ったゼリーで受け口を超えたら、超えた分は上からこぼれる（もともと受けにあった分なので時間は減らない）
+function spillBack(g) { if (CFG.tank.spill.on && g.state === 'play') spillOver(g, tankFlavorVol(g) - g.S.cap, true); }
 
 // ---- ゼリーカップ（旧ジュースビン）: ゼリー受けからいちばん多い味を1杯分すくってストックし、合う客に渡す ----
 // すくうのは底に近い塊から（詰まりをほどく使い方もできる）。氷ゼリーがあればコップの3割まで一緒に入れる
@@ -203,6 +212,7 @@ export function giveStock(g, k, i) {
   const n = g.L.nozzle(i);
   for (let t = 0; t < 5; t++) if (cu.cup.mix[t] > 1e-3) returnJelly(g, t, false, cu.cup.mix[t], n.x, n.y);
   if (cu.cup.ice > 1e-3) returnJelly(g, 0, true, cu.cup.ice, n.x, n.y);
+  spillBack(g);
   cu.cup = { vol: st.vol, mix: st.mix.slice(), ice: st.ice, cur: null };
   g.stocks[k] = null; g.stockSel = -1;
   g.stats.stockGives++;

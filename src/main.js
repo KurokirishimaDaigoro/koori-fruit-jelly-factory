@@ -158,7 +158,8 @@ function frame(ts) {
   if (!modalOpen) { acc += dt * SPEED; let n = 0; const max = 4 * SPEED; while (acc >= STEP && n < max) { g.step(STEP); acc -= STEP; n++; } if (n === max) acc = 0; }
   const evs = R.cues(g, g.drainEvents()); R.onEvents(g, evs); A.onEvents(evs);
   // 仮: 受け口からあふれて残り時間が減ったら、時計の数字を跳ねさせる（仕上げは Codex）
-  if (evs.some(e => e.type === 'spill')) { const tm = $('timer'); tm.classList.remove('hit'); void tm.offsetWidth; tm.classList.add('hit'); $('hTime').textContent = Math.ceil(g.time); }
+  // 時間の減らないあふれ（持ち越し・戻り）では跳ねない
+  if (evs.some(e => e.type === 'spill' && e.sec > 0.005)) { const tm = $('timer'); tm.classList.remove('hit'); void tm.offsetWidth; tm.classList.add('hit'); $('hTime').textContent = Math.ceil(g.time); }
   if (!tutDone && evs.some(e => e.type === 'tutDone')) { tutDone = true; save('kfj_tut', '1'); }
   R.update(dt * SPEED); R.draw(g);
   // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない

@@ -57,5 +57,22 @@ const addNew = (g, v) => { for (let k = 0; k < v; k++) { TK.spawnJelly(g, 1, fal
   for (let i = 0; i < 3; i++) g.bodies.push(FA.mkBody(g, 0, false, 1, g.L.A0 + 40 + i * 30, g.L.beltAy - 20));
   g.nextDay(); g.cust = g.cust.map(() => null); g.queue = []; const f0 = g.spillFree; run(g, 20);
   ok(f0 > 2.5 && g.stats.spillSec < 1e-6, 'H 次の日でも、持ち越しのあふれは減らない', { 免除のはじめ: +f0.toFixed(2), 減った秒: g.stats.spillSec }); }
+// I) 客のコップから受けへ戻ったゼリーで受け口を超えた（客があきらめた・ゼリーカップを渡した）: 超えた分はこぼれて、時間は減らない。
+//    そのあと次のゼリーが落ちても、戻った分の罰を払わされない（前は受け口を超えたまま残り、次のゼリーのときに払っていた）
+for (const how of ['あきらめ', 'カップ']) {
+  const g = setup({ carry: 0, stock: how === 'カップ' ? 1 : 0, fill: 1 }); // 受け口ぴったり、味0
+  if (how === 'カップ') { g.tapStock(0); run(g, 0.05); while (TK.tankFlavorVol(g) < g.S.cap - 1e-6) { TK.spawnJelly(g, 0, false, Math.min(1, g.S.cap - TK.tankFlavorVol(g)), 100); run(g, 0.2); } }
+  const c = TK.newCust(g); c.want = [0]; c.st = 'wait'; c.t = 0; c.p = 999; g.cust[0] = c;
+  for (let i = 0; i < 600 && !(g.cust[0] && g.cust[0].cup.cur && g.cust[0].cup.cur.vol > 0.3); i++) { g.arriveT = 1e9; g.step(1 / 60); } // 吸いはじめるまで
+  // 吸っている途中で、受けを受け口まで足す（ここではまだあふれない）
+  for (let k = 0; k < 4 && TK.tankFlavorVol(g) < g.S.cap - 1e-3; k++) { TK.spawnJelly(g, 0, false, Math.min(1, g.S.cap - TK.tankFlavorVol(g)), 100); }
+  const cur = g.cust[0] && g.cust[0].cup.cur ? g.cust[0].cup.cur.vol : 0, s0 = g.stats.spillSec, f0 = g.stats.spillFree || 0;
+  if (how === 'あきらめ') g.cust[0].p = 0.001; else TK.giveStock(g, 0, 0);
+  run(g, 0.1);
+  const over = TK.tankFlavorVol(g) - g.S.cap, sBack = g.stats.spillSec - s0;
+  TK.spawnJelly(g, 1, false, 1, 120); run(g, 0.1); const sNext = g.stats.spillSec - s0 - sBack;
+  ok(cur > 0.05 && over < 0.03 && sBack < 1e-6 && Math.abs(sNext - 1.5 * (g.day <= CFG.tank.spill.early.days ? CFG.tank.spill.early.mul : 1)) < 0.05,
+    `I 戻ったゼリーで超えた分（${how}）: こぼれて時間は減らず、次の1つぶんだけ罰`, { 吸いかけ: +cur.toFixed(2), 戻ったあと超えた量: +over.toFixed(3), 戻ったときに減った秒: +sBack.toFixed(3), 次の1つで減った秒: +sNext.toFixed(3), 免除に数えた量: +((g.stats.spillFree || 0) - f0).toFixed(3) });
+}
 console.log(bad ? `NG ${bad} 件` : 'すべて OK');
 process.exit(bad ? 1 : 0);

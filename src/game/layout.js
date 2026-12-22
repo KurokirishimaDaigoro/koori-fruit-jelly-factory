@@ -35,7 +35,9 @@ export function computeLayout(G) {
   // ゼリー受け: 瓶の底から落ちたゼリーがここに溜まる。底に各席の吸い込み口
   L.tx0 = 8; L.tx1 = W - 8; L.ty0 = L.sy + 4; L.ty1 = L.sy + 108;
   // 客の列
-  L.cy = L.ty1 + 8; // 客エリア上端
+  L.cy = L.ty1 + 2; // 客エリア上端
+  // 行列のレーン（お店のいちばん下。マスつきの受け皿。先頭＝左が次に座る客）。まねきねこの左まで
+  L.lane = { x0: 8, x1: W - 36, y: H - 5, h: 9, sx0: 52 }; // 客の待ち時間バー（〜y630）の下
   const n = G.seats;
   L.seatSp = Math.min(0.32, 0.95 / n);
   L.seatX = i => W * (0.5 + (i - (n - 1) / 2) * L.seatSp);

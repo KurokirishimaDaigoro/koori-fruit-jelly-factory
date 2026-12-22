@@ -129,15 +129,47 @@ function returnJelly(g, t, ice, vol, x, y) {
   g.jelly.push({ id: nextId++, t, ice, vol, r, x: clamp(x, g.L.tx0 + r, g.L.tx1 - r), y: y - r - 2, vx: g.rng.range(-30, 30), vy: -90, born: 0, wob: 0, wobV: 0, landed: true, dead: false });
 }
 
+// ---- 行列 ----
+export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0);
+// いまの来客間隔（平均、秒）。DAY ごとに短く、1日のうちでも閉店に向けて短く。ベル・おまつり・もう一度のおまけを掛ける
+export function arriveGap(g) {
+  const Q = CFG.queue;
+  const base = Math.max(Q.gapMin, Q.gap0 * Math.pow(Q.dayMul, g.day - 1));
+  const ramp = 1 + (Q.rampEnd - 1) * clamp(1 - g.time / CFG.dayLen, 0, 1);
+  return base * ramp * g.S.cust * (g.fest ? Q.fest : 1) * (1 + g.ease * Q.retryGap);
+}
+function arrive(g) { // 1人来る。席が空いていて行列が空なら、そのまま座る
+  const cu = newCust(g); g.stats.arrivals++;
+  if (g.queue.length >= queueCap(g)) { g.emit('overflow', { n: g.queue.length }); g.overflowDay(); return; }
+  g.queue.push(cu);
+  g.emit('queueIn', { n: g.queue.length, cap: queueCap(g), t: cu.want[0] });
+  if (queueCap(g) - g.queue.length <= CFG.queue.warn && !g.queueWarned) { g.queueWarned = true; g.emit('queueWarn', { n: g.queue.length, cap: queueCap(g) }); }
+}
+function seatFromQueue(g) { // 空いた席へ、行列の先頭から順に
+  for (let i = 0; i < g.cust.length && g.queue.length; i++) {
+    if (g.cust[i]) continue;
+    const cu = g.queue.shift(); cu.st = 'in'; cu.t = 0; g.cust[i] = cu;
+    g.emit('custIn', { i, x: g.L.seatX(i) });
+  }
+}
+export function stepQueue(g, dt) {
+  if (g.state !== 'play') return;
+  seatFromQueue(g);
+  if (g.started || g.day > 1) { // DAY1 は最初の1手まで来客も止める（時計と同じ）
+    g.arriveT -= dt * (1 + g.neko.boost); // まねきねこで来客が速くなる（売れる回数も、あふれる危険もふえる）
+    if (g.arriveT <= 0) { g.arriveT = arriveGap(g) * g.rng.range(CFG.queue.jitter[0], CFG.queue.jitter[1]); arrive(g); if (g.state !== 'play') return; }
+  }
+  seatFromQueue(g);
+  if (queueCap(g) - g.queue.length > CFG.queue.warn) g.queueWarned = false;
+  const n = g.queue.length; g.stats.queueSum += n * dt; if (n > g.stats.queueMax) g.stats.queueMax = n;
+}
+
 export function stepCustomers(g, dt) {
   const C = CFG.cust;
+  stepQueue(g, dt); // 来客は play の間だけ。席の客は閉店の間も動く（前と同じ）
   for (let i = 0; i < g.cust.length; i++) {
     const cu = g.cust[i];
-    if (!cu) {
-      g.custCd[i] -= dt * (1 + g.neko.boost); // まねきねこで来客が速くなる
-      if (g.custCd[i] <= 0 && g.state === 'play') { g.cust[i] = newCust(g); g.emit('custIn', { i, x: g.L.seatX(i) }); }
-      continue;
-    }
+    if (!cu) continue;
     cu.t += dt; if (cu.boost > 0) cu.boost -= dt;
     if (cu.st === 'in') { if (cu.t > C.inT) { cu.st = 'wait'; cu.t = 0; } }
     else if (cu.st === 'wait') {
@@ -153,10 +185,7 @@ export function stepCustomers(g, dt) {
         g.emit('leave', { i, x: g.L.seatX(i) });
       }
     } else if (cu.st === 'serve') { if (cu.t > C.serveT) { cu.st = 'leave'; cu.t = 0; } }
-    else if (cu.t > C.leaveT) {
-      g.cust[i] = null;
-      g.custCd[i] = g.rng.range(C.gap[0], C.gap[1]) / (1 + C.gapDay * g.day) * g.S.cust * (g.fest ? CFG.festCust : 1);
-    }
+    else if (cu.t > C.leaveT) g.cust[i] = null; // 席が空く → 行列の先頭が座る（stepQueue）
   }
 }
 

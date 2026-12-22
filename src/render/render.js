@@ -1,7 +1,7 @@
 // 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
-import { tankFlavorVol } from '../game/tank.js';
+import { tankFlavorVol, brimY } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
 const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
@@ -85,6 +85,15 @@ export class Renderer {
         case 'leave': this.text(e.x, g.L.cy + 30, 'まてない…', STEEL, 12); break;
         case 'boost': this.fx.push({ type: 'ring', x: e.x, y: g.L.ty1, life: 0.35, max: 0.35, col: MINT, s: 40 }); break;
         case 'full': this.text(180, g.L.fy + 40, '工場がいっぱい！', BERRY, 14); break;
+        // 仮: 受け口からあふれた（CFG.tank.spill）。行列の赤・サイレンとは別。減った秒は 0.4 秒ぶんまとめて1つの文字に
+        case 'spill': {
+          this.burst(e.x, e.y, rgb(F.jelly), 5, 110, 'drop'); // いちばん上にあったゼリーがあふれて消えた場所
+          const now = this.t; if (this.spillTxt && now - this.spillTxt.at < 0.4) { this.spillTxt.sec += e.sec; this.spillTxt.o.s = '−' + this.spillTxt.sec.toFixed(1) + '秒'; this.spillTxt.o.life = 1.1; }
+          else { this.text(318, 14, '−' + e.sec.toFixed(1) + '秒', BERRY, 15); /* 時計（右上）のすぐ下 */ this.spillTxt = { at: now, sec: e.sec, o: this.texts[this.texts.length - 1] }; }
+          this.kick(0.6); break;
+        }
+        // 仮: いい匂い（ギリギリ）に入った／外れた
+        case 'aroma': this.text(150, g.L.ty0 - 22, e.on ? 'いい匂い♪ お客さんが来る' : '匂いがうすれた', e.on ? COIN : STEEL, e.on ? 13 : 11); break;
         case 'rankUp':
           this.banner = {s:'ランクアップ！', t:1.9, col:CREAM};
           this.burst(180,g.L.fy+80,BERRY,30,240,'shard');
@@ -361,15 +370,48 @@ export class Renderer {
     c.restore();
   }
 
+  // 仮: いい匂い。受け口から湯気の波が店の外（右上）へ流れ、♪とハートが立つ。強さは g.aroma（0〜1）。仕上げは Codex
+  drawAroma(g) {
+    const c = this.c, L = g.L, a = g.aroma, t = this.reduce ? 0 : this.t;
+    c.save(); c.globalAlpha = 0.25 + 0.55 * a; c.strokeStyle = '#ffb347'; c.lineWidth = 2.5; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const x0 = L.tx0 + 30 + k * 50; c.beginPath();
+      for (let i = 0; i <= 12; i++) { const u = i / 12, y = L.ty0 - 4 - u * 34 * a, x = x0 + u * 40 + Math.sin(u * 7 + t * 4 + k) * 5; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+    }
+    c.globalAlpha = a; c.font = '900 12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let k = 0; k < 2; k++) { const u = ((t * 0.5 + k * 0.5) % 1); c.fillStyle = k ? '#ff7fa0' : COIN; c.fillText(k ? '♥' : '♪', L.tx0 + 90 + k * 60 + u * 30, L.ty0 - 8 - u * 30); }
+    rr(c, L.tx0 + 4, L.ty0 + 4, 112, 20, 10); c.fillStyle = 'rgba(255,196,60,.92)'; c.fill();
+    c.fillStyle = '#6b3d00'; c.fillText('いい匂い 来客×' + (1 + a * CFG.aroma.boost).toFixed(1), L.tx0 + 60, L.ty0 + 14.5);
+    c.restore();
+  }
+
   drawShop(g) {
     const c = this.c, L = g.L;
     // ゼリー受け
     rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = "#fff5ed"; c.fill();
-    const fill = tankFlavorVol(g) / g.S.cap;
-    c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - (L.ty1 - L.ty0) * Math.min(1, fill), 3, (L.ty1 - L.ty0) * Math.min(1, fill));
+    const fill = tankFlavorVol(g) / g.S.cap, spill = CFG.tank.spill.on, AR = CFG.aroma, H = L.ty1 - L.ty0;
+    if (spill) {
+      // 仮: 量のめもり（右はし）。上の線＝受け口（ここを超えるとあふれて時間がへる）、黄色の帯＝いい匂いの帯（ギリギリ）
+      const gx = L.tx1 - 6;
+      c.fillStyle = 'rgba(159,180,192,.25)'; c.fillRect(gx, L.ty0, 5, H);
+      if (AR.on) { c.fillStyle = 'rgba(255,196,60,.35)'; c.fillRect(gx - 1, L.ty0, 7, H * (1 - AR.from)); }
+      c.fillStyle = g.aromaOn ? COIN : fill > 0.6 ? '#f2a6b8' : 'rgba(159,180,192,.8)'; c.fillRect(gx, L.ty1 - H * Math.min(1, fill), 5, H * Math.min(1, fill));
+      c.fillStyle = '#8a5a00'; c.fillRect(gx - 3, L.ty0, 11, 2);
+      // 仮: ゼリー受けの中の「受け口」の線（ここまでゼリーの山が来たらあふれはじめる）と、その下のいい匂いの帯
+      const by = brimY(g), bz = L.ty1 - (L.ty1 - by) * (AR.on ? AR.from : 1);
+      if (AR.on) { c.fillStyle = g.aromaOn ? 'rgba(255,196,60,.28)' : 'rgba(255,196,60,.12)'; c.fillRect(L.tx0 + 2, by, L.tx1 - L.tx0 - 12, bz - by); }
+      c.save(); c.setLineDash([6, 5]); c.strokeStyle = fill >= 1 ? BERRY : '#c98a2b'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(L.tx0 + 2, by); c.lineTo(L.tx1 - 10, by); c.stroke(); c.restore();
+      c.font = '800 10px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillStyle = fill >= 1 ? BERRY : '#a0661a';
+      c.fillText(fill >= 1 ? '受け口 あふれる！' : '受け口', L.tx1 - 12, by - 1);
+    } else {
+      c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - H * Math.min(1, fill), 3, H * Math.min(1, fill));
+    }
     for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
     c.strokeStyle = 'rgba(240,164,153,.75)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
-    if (g.state === 'play' && fill > .9) {
+    if (spill && g.state === 'play' && g.aroma > 0.02) this.drawAroma(g);
+    if (!spill && g.state === 'play' && fill > .9) {
       c.save();
       c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos(this.t*Math.PI*2.5);
       rr(c,L.tx0,L.ty0,L.tx1-L.tx0,L.ty1-L.ty0,8); c.stroke();

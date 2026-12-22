@@ -156,7 +156,7 @@ let last = 0, acc = 0, hudT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (!modalOpen) { acc += dt * SPEED; let n = 0; const max = 4 * SPEED; while (acc >= STEP && n < max) { g.step(STEP); acc -= STEP; n++; } if (n === max) acc = 0; }
-  const evs = R.cues(g, g.drainEvents(), modalOpen); R.onEvents(g, evs); A.onEvents(evs);
+  const evs = R.cues(g, g.drainEvents()); R.onEvents(g, evs); A.onEvents(evs);
   if (!tutDone && evs.some(e => e.type === 'tutDone')) { tutDone = true; save('kfj_tut', '1'); }
   R.update(dt * SPEED); R.draw(g);
   // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない

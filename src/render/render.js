@@ -32,18 +32,11 @@ export class Renderer {
 
   // ---------- 出来事 → 演出 ----------
   // 音と描画に同じフレームで渡す。ゲーム側のイベント列は変更しない。
-  cues(g, evs, paused) {
+  cues(g, evs) {
     const cues = evs.slice();
     const rank = g.rankIndex();
     if (rank > this.rank && evs.some(e => e.type === 'sale')) cues.push({type:'rankUp'});
     this.rank = rank;
-    const danger = g.state === 'play' && tankFlavorVol(g) > .9*g.S.cap;
-    if (!danger) this.alarmAt = 0;
-    if (danger && !paused && this.t >= (this.alarmAt || 0)) {
-      cues.push({type:'overflow'});
-      this.alarmAt = this.t + 1.6;
-    }
-    this.danger = danger;
     return cues;
   }
 
@@ -376,9 +369,9 @@ export class Renderer {
     c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - (L.ty1 - L.ty0) * Math.min(1, fill), 3, (L.ty1 - L.ty0) * Math.min(1, fill));
     for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
     c.strokeStyle = 'rgba(240,164,153,.75)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
-    if (this.danger) {
+    if (g.state === 'play' && fill > .9) {
       c.save();
-      c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos((this.alarmAt-this.t)*Math.PI*2.5);
+      c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos(this.t*Math.PI*2.5);
       rr(c,L.tx0,L.ty0,L.tx1-L.tx0,L.ty1-L.ty0,8); c.stroke();
       rr(c,218,L.ty0+4,128,26,13); c.fillStyle='#cb1239'; c.fill();
       c.font='900 13px '+FONT; c.textBaseline='middle'; c.textAlign='center';

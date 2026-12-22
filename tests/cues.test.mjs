@@ -9,17 +9,14 @@ const game = {
   jelly: [{ vol: 9 }, { ice: true, vol: 10 }]
 };
 
-test('氷を除き9割を超えたら警告。ポーズ中は鳴らさず、解消で解除', () => {
+test('ゼリー満杯でも行列のサイレンと閉店イベントを複製しない', () => {
   const r = render();
-  const full = { ...game, jelly: [{ vol: 9.5 }] };
-  assert.deepEqual(r.cues(game, []), []);
-  assert.deepEqual(r.cues(full, [], true), []);
-  assert.deepEqual(r.cues(full, []), [{ type: 'overflow' }]);
+  const full = { ...game, jelly: [{ vol: 10 }] };
   assert.deepEqual(r.cues(full, []), []);
-  r.t = 2;
-  assert.equal(r.cues(full, []).length, 1);
-  r.cues(game, []);
-  assert.equal(r.danger, false);
+  for (const type of ['siren', 'overflow']) {
+    const events = [{type, level: 3}];
+    assert.deepEqual(r.cues(full, events), events);
+  }
 });
 
 test('販売による昇格を一度だけ通知し、元のイベントは保持', () => {
@@ -36,7 +33,7 @@ test('警告と昇格は既存のミュートに従う', () => {
   audio.AC = {};
   const tones = [];
   audio.tone = (...args) => tones.push(args);
-  const cues = [{ type:'overflow' }, { type:'rankUp' }];
+  const cues = [{ type:'siren', level: 2 }, { type:'rankUp' }];
   audio.muted = true;
   audio.onEvents(cues);
   assert.equal(tones.length, 0);

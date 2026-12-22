@@ -77,10 +77,6 @@ export class Audio {
         case 'queueWarn': if (e.level === 1) this.tone(988, 988, 0.12, 0.05, 'triangle'); break;
         case 'leave': this.tone(420, 260, 0.25, 0.07, 'triangle', x); break;
         case 'fail': case 'full': this.tone(180, 120, 0.12, 0.1, 'triangle'); break;
-        case 'overflow':
-          this.tone(520,780,.19,.065,'sine');
-          this.tone(780,520,.2,.055,'sine',undefined,.19);
-          break;
         case 'rankUp':
           [784,988,1175,1568,1976,2349].forEach((f,i)=>this.tone(f,f,.24,.065,'triangle',undefined,.24+i*.075));
           break;

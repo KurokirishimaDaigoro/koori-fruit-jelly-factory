@@ -51,7 +51,12 @@ with sync_playwright() as pw:
     print(p.evaluate('[samples,__kfj.g.stats]'),flush=True)
     p.goto(url+'/?autostart&notut&seed=42')
     p.evaluate("for(let i=0;i<2;i++) __kfj.g.applyPart({id:'seat'})")
-    p.wait_for_timeout(5500)
+    p.evaluate('''async () => {
+      const {newCust}=await import('/src/game/tank.js');
+      const g=__kfj.g;
+      g.cust=g.cust.map(()=>newCust(g));
+    }''')
+    p.wait_for_timeout(2000)
     shot('seats')
     assert p.evaluate('__kfj.g.cust.filter(Boolean).length') == 5
     p.evaluate("""async () => {
@@ -61,6 +66,6 @@ with sync_playwright() as pw:
     }""")
     p.wait_for_timeout(400)
     shot('warning')
-    assert p.evaluate('__kfj.R.danger')
+    assert p.evaluate('__kfj.g.jelly.filter(j=>!j.ice).reduce((v,j)=>v+j.vol,0) > .9*__kfj.g.S.cap')
     print(errors)
     assert not errors

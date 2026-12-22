@@ -55,7 +55,6 @@ function showMenu() {
   $('oSnd').onclick = () => { A.muted = !A.muted; save('kfj_mute', A.muted ? '1' : ''); lab(); };
   $('oShk').onclick = () => { R.optShake = !R.optShake; save('kfj_shake', R.optShake ? '' : '0'); lab(); };
   $('mCard').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = b.dataset.d; if (d === 'coin') g.coins += 200; else if (d === 'time') g.time = Math.min(g.time, 11); else g.earned = Math.max(g.earned, g.quota); hud(); });
-  R.titleArt($('hero'));
   $('mGo').onclick = () => closeModal();
 }
 const rankHTML = () => `<p class="rank">${g.rankName()}</p>` + (g.rankNext() ? `<p class="stat">次のランクまで あと ${g.rankNext()} 杯</p>` : '');

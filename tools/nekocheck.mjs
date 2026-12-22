@@ -17,7 +17,7 @@ const S = () => page.evaluate(() => { const g = __kfj.g; return { t: +g.time.toF
 const say = s => console.log(s);
 // 1) 見本の手で満杯にする
 for (let i = 0; i < 80; i++) { const s = await S(); if (s.full) break;
-  const p = await page.evaluate(async () => { const PZ = await import('./src/game/puzzle.js'); const g = __kfj.g, h = PZ.bestGroup(g); return h ? [PZ.cellX(g, h.x), PZ.cellY(g, h.y)] : null; });
+  const p = await page.evaluate(async () => { const PZ = await import('./src/game/puzzle.js'); const g = __kfj.g, h = PZ.bestGroup(g); return h && !PZ.overAim(g, h.g) ? [PZ.cellX(g, h.x), PZ.cellY(g, h.y)] : null; });
   if (p) { const c = await pos(p[0], p[1]); await page.mouse.click(c.x, c.y); } await page.waitForTimeout(500); }
 const s0 = await S(); say('満杯になった ' + JSON.stringify(s0));
 // 2) まねきねこを 0.5秒リズムで10秒たたく（満杯のあいだ）

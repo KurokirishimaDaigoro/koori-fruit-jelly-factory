@@ -19,7 +19,7 @@ await page.waitForFunction(() => globalThis.__kfj && __kfj.g.state === 'play');
 // ページ内でボット: 1秒ごとにおすすめのマッチをタップ、ときどき客をタップ
 await page.evaluate(async () => {
   const PZ = await import('./src/game/puzzle.js'), FA = await import('./src/game/factory.js');
-  setInterval(() => { const g = __kfj.g; if (g.state !== 'play' || FA.factoryFull(g)) return; const b = PZ.bestGroup(g); if (b) g.tapCell(b.x, b.y); }, 900);
+  setInterval(() => { const g = __kfj.g; if (g.state !== 'play' || FA.factoryFull(g)) return; const b = PZ.bestGroup(g); if (b && !PZ.overAim(g, b.g)) g.tapCell(b.x, b.y); }, 900);
   setInterval(() => { const g = __kfj.g; const i = g.cust.findIndex(c => c && c.st === 'wait' && c.cup.cur); if (i >= 0) g.tapCustomer(i); }, 1500);
 });
 const snaps = [[4, 'early'], [18, 'mid'], [40, 'busy']];

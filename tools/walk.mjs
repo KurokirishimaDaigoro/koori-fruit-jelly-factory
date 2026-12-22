@@ -36,7 +36,7 @@ await page.evaluate(async () => {
         cleared: g.cleared, pending: g.pending && g.pending.name, modal: m.hidden ? '' : (document.querySelector('#mCard h1,#mCard h2') || {}).textContent,
         tut: g.tut, tip: g.tip && g.tip.s.replace(/\n/g, ' '), hold: g.holdArm, stock: g.stockSel, cups: g.cups, rank: g.rankName(), slots: g.slots.join(','), cust: g.cust.filter(Boolean).length, jelly: g.jelly.length };
     },
-    cell() { const g = __kfj.g, b = PZ.bestGroup(g); if (!b) return null; return cl(PZ.cellX(g, b.x), PZ.cellY(g, b.y)); },
+    cell() { const g = __kfj.g, b = PZ.bestGroup(g); if (!b || PZ.overAim(g, b.g)) return null; return cl(PZ.cellX(g, b.x), PZ.cellY(g, b.y)); }, // 受け口からあふれる手は打たない（人と同じくギリギリで待つ）
     cust() { const g = __kfj.g, L = g.L; const i = g.cust.findIndex(c => c && c.st === 'wait' && c.cup.cur); return i < 0 ? null : cl(L.seatX(i), L.cy + 40); },
     neko() { const L = __kfj.g.L; return cl(L.neko.x, L.neko.y); },
     slot(prefer) { const g = __kfj.g; let i = g.slots.findIndex(s => s == null); if (i < 0 || prefer != null) i = prefer ?? 0; const s = g.L.slots[i]; return { i, ...cl(s.x, s.y - 10) }; },

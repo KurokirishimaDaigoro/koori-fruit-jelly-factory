@@ -161,13 +161,39 @@ export function stepQueue(g, dt) {
     if (g.arriveT <= 0) { g.arriveT = arriveGap(g) * g.rng.range(CFG.queue.jitter[0], CFG.queue.jitter[1]); arrive(g); if (g.state !== 'play') return; }
   }
   seatFromQueue(g);
-  // 警告: 段階が上がったときに queueWarn。段階2以上はサイレンを一定間隔で鳴らす（音は src/audio が siren で鳴らす）
-  const lv = queueLevel(g);
-  if (lv > g.queueLv) g.emit('queueWarn', { level: lv, n: g.queue.length, cap: queueCap(g) });
-  g.queueLv = lv; g.queueWarned = lv >= 2;
-  const sg = CFG.queue.sirenGap[lv] || 0;
-  if (sg > 0) { g.sirenT -= dt; if (g.sirenT <= 0) { g.sirenT = sg; g.emit('siren', { level: lv }); } } else g.sirenT = 0;
+  stepQueueAlarm(g, dt);
   const n = g.queue.length; g.stats.queueSum += n * dt; if (n > g.stats.queueMax) g.stats.queueMax = n;
+}
+
+// 行列の危険度（HANDOFF「警告の受け持ち」）。サイレンを鳴らす時は game がここだけで決める。
+// - queueLevel: 段階が変わった瞬間だけ（上がっても下がっても）。up=上がった
+// - queueWarn: 段階が上がった瞬間だけ（前からのイベント。queueLevel の up と同じ時）
+// - siren: 段階2以上の間。段階が上がった瞬間に1回目、sirenBurst 回までは strong、そのあとは間隔を sirenCalm 倍にのばして落ち着かせる
+function stepQueueAlarm(g, dt) {
+  const Q = CFG.queue, lv = queueLevel(g), prev = g.queueLv, n = g.queue.length, cap = queueCap(g);
+  g.queueLvT += dt;
+  if (lv !== prev) {
+    const up = lv > prev;
+    g.emit('queueLevel', { level: lv, prev, up, n, cap });
+    if (up) { g.emit('queueWarn', { level: lv, n, cap }); g.sirenN = 0; g.sirenT = 0; } // 上がったら、すぐ強いサイレンから
+    g.queueLv = lv; g.queueLvT = 0;
+  }
+  g.queueWarned = lv >= 2;
+  const sg = Q.sirenGap[lv] || 0;
+  if (sg <= 0) { g.sirenT = 0; return; }
+  g.sirenT -= dt;
+  if (g.sirenT <= 0) {
+    const strong = g.sirenN < Q.sirenBurst;
+    g.emit('siren', { level: lv, strong, k: g.sirenN });
+    g.sirenN++;
+    g.sirenT = sg * (g.sirenN < Q.sirenBurst ? 1 : Q.sirenCalm);
+  }
+}
+
+// ゼリー受けの満杯（パズルが止まる状態）。変わった瞬間だけ tankFull {on}。行列の危険とは別の知らせで、サイレンは使わない
+export function stepTankFull(g) {
+  const v = tankFlavorVol(g), on = g.tankFull ? v >= g.S.cap - 1 : v >= g.S.cap - 0.5; // 0.5 の幅で出たり消えたりしない
+  if (on !== g.tankFull) { g.tankFull = on; g.emit('tankFull', { on, vol: v, cap: g.S.cap }); }
 }
 
 export function stepCustomers(g, dt) {

@@ -1,0 +1,10 @@
+ふつう {"t":66.5,"vol":4.5,"cap":14,"aroma":0,"on":false,"spillSec":0,"fx":0,"earned":0,"state":"play","rim":207,"rimY":498,"lock":0}
+ギリギリ {"t":60.6,"vol":12,"cap":14,"aroma":0.78,"on":true,"spillSec":0,"fx":0,"earned":30,"state":"play","rim":207,"rimY":498,"lock":0}
+あふれた瞬間 {"t":55,"vol":14,"cap":14,"aroma":1,"on":true,"spillSec":1.5,"fx":2,"earned":39,"state":"play","rim":207,"rimY":498,"lock":0}
+撮れた: ふつう true / ギリギリ true / あふれ true
+工場がいっぱい（20個以上） {"t":72.1,"vol":5,"cap":14,"aroma":0,"on":false,"spillSec":0,"fx":0,"earned":0,"state":"play","rim":207,"rimY":498,"lock":0}
+速打ち: タップ 33、工場の中の最大 24 個、受付止め 0、そのままゼリーにした 54 個、あふれ 65.3 秒、時計 0
+  イベント {"full":0,"spill":62,"tip":2}
+大型ゼリー受け 0つ: 受け口14 口の幅207 深さ50 / 1つ: 受け口20 口の幅258 深さ52 / 2つ: 受け口26 口の幅294 深さ55 / 3つ: 受け口32 口の幅322 深さ57 / 4つ: 受け口38 口の幅336 深さ61
+4つのとき {"t":54.8,"vol":32.5,"cap":38,"aroma":1,"on":true,"spillSec":0,"fx":0,"earned":39,"state":"play","rim":336,"rimY":487,"lock":0}
+コンソールエラー 0 

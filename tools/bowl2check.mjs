@@ -4,6 +4,7 @@
 // 2) あふれ・いい匂い・行列の警告が同時に起きる場面（呼び込みベル3つ、DAY9 おまつり、あふれを気にせず打つ）。サイレンは行列からだけ鳴るか
 // 3) ポーズ → つづける（時計が止まって、また動く）
 // 4) 行列があふれて閉店 → 結果画面 → もう一度（同じ日、行列は空、ノルマはおまけ）→ また遊べる
+// 5) DAY3 の開店: 序盤のあふれの軽さ（要判断25）が終わることを吹き出しで知らせる。DAY3 で1回あふれさせて、減る秒が3倍に戻ったか
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/bowl2';
@@ -70,6 +71,16 @@ if (await page.locator('#mRetry').count()) {
   await autoplay(300, true); await page.waitForTimeout(4000); await stop();
   const c = await S(); await page.screenshot({ path: `${OUT}/retry.png` }); say('もう一度のあと4秒 ' + JSON.stringify(c));
 }
+// 5) DAY3 の開店
+await boot(9);
+const d2 = await page.evaluate(async () => { const g = __kfj.g; g.day = 1; g.nextDay(); return { day: g.day, tip: g.tip && g.tip.s }; }); // DAY2
+const d3 = await page.evaluate(async () => { const g = __kfj.g; g.tip = null; g.nextDay(); /* DAY2 の吹き出しは75秒のうちに消えている */ return { day: g.day, tip: g.tip && g.tip.s }; }); // DAY3
+await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/day3-tip.png` });
+say('DAY2 の開店の吹き出し ' + JSON.stringify(d2.tip) + ' / DAY3 ' + JSON.stringify(d3.tip));
+const per = await page.evaluate(async () => { const TK = await import('./src/game/tank.js'); const g = __kfj.g; g.cust = g.cust.map(() => null);
+  const out = {}; for (const day of [2, 3]) { g.day = day; g.spillFree = 0; while (TK.tankFlavorVol(g) < g.S.cap - 1e-6) TK.spawnJelly(g, 0, false, 1, 120); const s0 = g.stats.spillSec; TK.spawnJelly(g, 0, false, 1, 120); out['DAY' + day] = +(g.stats.spillSec - s0).toFixed(2); }
+  g.day = 3; return out; });
+say('1ぶんあふれたときに減る秒 ' + JSON.stringify(per));
 say('イベント ' + JSON.stringify(await page.evaluate(() => ({ siren: __ev.siren || 0, spill: __ev.spill || 0, full: __ev.full || 0, sirenWhileSpill: __sirenWhile.spill, sirenWhileTankFull: __sirenWhile.tankFull }))));
 say('コンソールエラー ' + errs.length + ' ' + errs.slice(0, 3).join(' | '));
 await b.close();

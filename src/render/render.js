@@ -1,7 +1,7 @@
 // 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
-import { tankFlavorVol, brimY } from '../game/tank.js';
+import { tankFlavorVol, brimY, aromaFrom, bowl, levelY } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
 const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
@@ -372,21 +372,65 @@ export class Renderer {
 
   // 仮: いい匂い。受け口から湯気の波が店の外（右上）へ流れ、♪とハートが立つ。強さは g.aroma（0〜1）。仕上げは Codex
   drawAroma(g) {
-    const c = this.c, L = g.L, a = g.aroma, t = this.reduce ? 0 : this.t;
+    const c = this.c, L = g.L, a = g.aroma, t = this.reduce ? 0 : this.t, B = CFG.tank.bowl.on ? bowl(g) : null;
+    const wx = k => B ? B.x0r + 20 + k * (B.wr - 60) / 2 : L.tx0 + 30 + k * 50, wy = B ? B.yR - 6 : L.ty0 - 4;
     c.save(); c.globalAlpha = 0.25 + 0.55 * a; c.strokeStyle = '#ffb347'; c.lineWidth = 2.5; c.lineCap = 'round';
     for (let k = 0; k < 3; k++) {
-      const x0 = L.tx0 + 30 + k * 50; c.beginPath();
-      for (let i = 0; i <= 12; i++) { const u = i / 12, y = L.ty0 - 4 - u * 34 * a, x = x0 + u * 40 + Math.sin(u * 7 + t * 4 + k) * 5; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      const x0 = wx(k); c.beginPath();
+      for (let i = 0; i <= 12; i++) { const u = i / 12, y = wy - u * 34 * a, x = x0 + u * 40 + Math.sin(u * 7 + t * 4 + k) * 5; i ? c.lineTo(x, y) : c.moveTo(x, y); }
       c.stroke();
     }
     c.globalAlpha = a; c.font = '900 12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let k = 0; k < 2; k++) { const u = ((t * 0.5 + k * 0.5) % 1); c.fillStyle = k ? '#ff7fa0' : COIN; c.fillText(k ? '♥' : '♪', L.tx0 + 90 + k * 60 + u * 30, L.ty0 - 8 - u * 30); }
+    for (let k = 0; k < 2; k++) { const u = ((t * 0.5 + k * 0.5) % 1); c.fillStyle = k ? '#ff7fa0' : COIN; c.fillText(k ? '♥' : '♪', wx(k + 0.5) + u * 30, wy - 4 - u * 30); }
     rr(c, L.tx0 + 4, L.ty0 + 4, 112, 20, 10); c.fillStyle = 'rgba(255,196,60,.92)'; c.fill();
     c.fillStyle = '#6b3d00'; c.fillText('いい匂い 来客×' + (1 + a * CFG.aroma.boost).toFixed(1), L.tx0 + 60, L.ty0 + 14.5);
     c.restore();
   }
 
+  // 仮: 器（ボウル）。2026-12-23 kawa のスケッチ。上のボウルにゼリーがたまり、ふち（受け口）を超えると外へこぼれる。
+  // ボウルの底は横長の管につながり、客はそこからストローで吸う。黄色の帯＝いい匂いの帯（ふちのすぐ下）。仕上げは Codex
+  drawBowl(g) {
+    const c = this.c, L = g.L, b = bowl(g), fill = tankFlavorVol(g) / g.S.cap, AR = CFG.aroma, t = this.reduce ? 0 : this.t;
+    const xs = g.cust.map((_, i) => L.seatX(i)), mx0 = Math.min(b.x0b, ...xs) - 14, mx1 = Math.max(b.x1b, ...xs) + 14;
+    rr(c, mx0, b.yB - 1, mx1 - mx0, 10, 5); c.fillStyle = '#f7c6d4'; c.fill(); c.strokeStyle = 'rgba(189,98,122,.8)'; c.lineWidth = 2; c.stroke();
+    const path = () => { c.beginPath(); c.moveTo(b.x0r, b.yR); c.lineTo(b.x0b, b.yB); c.lineTo(b.x1b, b.yB); c.lineTo(b.x1r, b.yR); };
+    path(); c.closePath(); c.fillStyle = '#fff5ed'; c.fill();
+    if (AR.on) {
+      const yz = levelY(g, aromaFrom(g));
+      c.save(); path(); c.closePath(); c.clip(); c.fillStyle = g.aromaOn ? 'rgba(255,196,60,.36)' : 'rgba(255,196,60,.16)'; c.fillRect(b.x0r, b.yR, b.wr, yz - b.yR); c.restore();
+    }
+    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
+    const near = fill >= 0.95, pul = near && !this.reduce ? 0.5 + 0.5 * Math.sin(t * 14) : 1;
+    path(); c.lineJoin = 'round'; c.strokeStyle = near ? BERRY : '#e78aa3'; c.lineWidth = 3.5; c.stroke();
+    // ふち（受け口）: 外へ反った太いリップと、口をわたる点線。ここを超えるとあふれる
+    c.lineCap = 'round'; c.lineWidth = 6; c.strokeStyle = near ? `rgba(223,22,59,${0.55 + 0.45 * pul})` : '#d9963a';
+    for (const [x, sd] of [[b.x0r, -1], [b.x1r, 1]]) { c.beginPath(); c.moveTo(x, b.yR + 2); c.quadraticCurveTo(x + sd * 5, b.yR - 4, x + sd * 13, b.yR - 3); c.stroke(); }
+    c.save(); c.setLineDash([5, 5]); c.lineWidth = 1.5; c.strokeStyle = near ? BERRY : 'rgba(201,138,43,.7)'; c.beginPath(); c.moveTo(b.x0r + 4, b.yR); c.lineTo(b.x1r - 4, b.yR); c.stroke(); c.restore();
+    // 今の面の高さ（右の壁の外の▶）と、ふちの文字
+    const yl = levelY(g, Math.min(1.05, fill)), wl = (b.wb + (b.wr - b.wb) * clamp((b.yB - yl) / b.h, 0, 1)) / 2;
+    c.fillStyle = g.aromaOn ? COIN : near ? BERRY : '#bd627a'; c.beginPath(); c.moveTo(b.cx + wl + 4, yl); c.lineTo(b.cx + wl + 12, yl - 5); c.lineTo(b.cx + wl + 12, yl + 5); c.fill();
+    c.font = '900 10px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = near ? BERRY : '#a0661a';
+    const lx = Math.min(L.W - 40, b.x1r + 16); c.fillText(fill >= 1 ? 'あふれる！' : 'ふち', lx, b.yR - 4);
+    if (AR.on && b.x1r + 16 < L.W - 40) { c.fillStyle = '#a06a00'; c.fillText('いい匂い', lx, (b.yR + levelY(g, aromaFrom(g))) / 2 + 3); }
+    // あふれたゼリー（ふちから外へこぼれて落ちる）
+    for (const p of g.spillFx || []) { const a = clamp(1 - p.life / 1.1, 0, 1); this.jellyBlob(p.x, p.y, Math.max(3, p.r * (0.6 + 0.4 * a)), rgb(FRUITS[p.t].jelly, 0.9 * a), p.ice, 0, 0.25, Math.atan2(p.vy, p.vx)); }
+  }
+
   drawShop(g) {
+    const c = this.c, L = g.L;
+    if (CFG.tank.bowl.on) this.drawBowl(g); else this.drawBox(g);
+    if (CFG.tank.spill.on && g.state === 'play' && g.aroma > 0.02) this.drawAroma(g);
+    // 席・吸い込み口・客
+    for (let i = 0; i < g.cust.length; i++) {
+      const x = L.seatX(i), cu = g.cust[i], n = L.nozzle(i);
+      c.fillStyle = '#bd627a'; rr(c, n.x - 6, n.y - 3, 12, 7, 3); c.fill();
+      if (cu) this.drawCust(g, cu, i, x);
+    }
+    this.drawQueue(g);
+    this.drawNeko(g);
+  }
+  // 前の箱（CFG.tank.bowl.on=false）
+  drawBox(g) {
     const c = this.c, L = g.L;
     // ゼリー受け
     rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = "#fff5ed"; c.fill();
@@ -395,11 +439,11 @@ export class Renderer {
       // 仮: 量のめもり（右はし）。上の線＝受け口（ここを超えるとあふれて時間がへる）、黄色の帯＝いい匂いの帯（ギリギリ）
       const gx = L.tx1 - 6;
       c.fillStyle = 'rgba(159,180,192,.25)'; c.fillRect(gx, L.ty0, 5, H);
-      if (AR.on) { c.fillStyle = 'rgba(255,196,60,.35)'; c.fillRect(gx - 1, L.ty0, 7, H * (1 - AR.from)); }
+      if (AR.on) { c.fillStyle = 'rgba(255,196,60,.35)'; c.fillRect(gx - 1, L.ty0, 7, H * (1 - aromaFrom(g))); }
       c.fillStyle = g.aromaOn ? COIN : fill > 0.6 ? '#f2a6b8' : 'rgba(159,180,192,.8)'; c.fillRect(gx, L.ty1 - H * Math.min(1, fill), 5, H * Math.min(1, fill));
       c.fillStyle = '#8a5a00'; c.fillRect(gx - 3, L.ty0, 11, 2);
       // 仮: ゼリー受けの中の「受け口」の線（ここまでゼリーの山が来たらあふれはじめる）と、その下のいい匂いの帯
-      const by = brimY(g), bz = L.ty1 - (L.ty1 - by) * (AR.on ? AR.from : 1);
+      const by = brimY(g), bz = L.ty1 - (L.ty1 - by) * (AR.on ? aromaFrom(g) : 1);
       if (AR.on) { c.fillStyle = g.aromaOn ? 'rgba(255,196,60,.28)' : 'rgba(255,196,60,.12)'; c.fillRect(L.tx0 + 2, by, L.tx1 - L.tx0 - 12, bz - by); }
       c.save(); c.setLineDash([6, 5]); c.strokeStyle = fill >= 1 ? BERRY : '#c98a2b'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(L.tx0 + 2, by); c.lineTo(L.tx1 - 10, by); c.stroke(); c.restore();
@@ -410,7 +454,6 @@ export class Renderer {
     }
     for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
     c.strokeStyle = 'rgba(240,164,153,.75)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
-    if (spill && g.state === 'play' && g.aroma > 0.02) this.drawAroma(g);
     if (!spill && g.state === 'play' && fill > .9) {
       c.save();
       c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos(this.t*Math.PI*2.5);
@@ -420,14 +463,6 @@ export class Renderer {
       c.fillStyle='#fff'; c.fillText(fill>=1?'受け皿がいっぱい！':'もうすぐいっぱい！',282,L.ty0+17);
       c.restore();
     }
-    // 席・吸い込み口・客
-    for (let i = 0; i < g.cust.length; i++) {
-      const x = L.seatX(i), cu = g.cust[i];
-      c.fillStyle = '#bd627a'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
-      if (cu) this.drawCust(g, cu, i, x);
-    }
-    this.drawQueue(g);
-    this.drawNeko(g);
   }
   // 行列の受け皿（仮）。工場の右下に、マスつきの折り返しレーン（g.L.tray / g.L.qSlot）。
   // 空きマスも全部見せる。客は欲しい味のTシャツ色の丸＋フルーツの絵（色だけに頼らない）。行列が進むと前のマスへすべる
@@ -510,7 +545,7 @@ export class Renderer {
     if (cu.st === 'in') { dy = (1 - cu.t / C.inT) * 30; al = cu.t / C.inT; }
     else if (cu.st === 'leave') { dy = cu.t / C.leaveT * 30; al = 1 - cu.t / C.leaveT; }
     c.save(); c.globalAlpha = clamp(al, 0, 1);
-    const nozzleX = x;
+    const nozzleX = L.nozzle(i).x, pipeY = CFG.tank.bowl.on ? L.ty1 + 4 : L.ty1 + 2;
     if (g.seats === 5) x -= i === 4 ? 6 : i*3;
     const by = L.cy + 18 + dy;
     // ゼリーカップを選んでいるとき、渡せる客を光らせる
@@ -522,7 +557,7 @@ export class Renderer {
     // ストロー
     const sucking = cu.st === 'wait' && cu.cup.cur;
     c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(186,89,121,.8)'; c.lineWidth = cu.boost > 0 ? 4 : 3;
-    c.beginPath(); c.moveTo(x + 26*side, by + 22); c.lineTo(x + 26*side, L.ty1 + 2); c.lineTo(nozzleX, L.ty1 + 2); c.stroke();
+    c.beginPath(); c.moveTo(x + 26*side, by + 22); c.lineTo(x + 26*side, pipeY); c.lineTo(CFG.tank.bowl.on ? x + 26*side : nozzleX, pipeY); c.stroke();
     // 吸われているゼリー
     if (sucking) {
       const j = cu.cup.cur, n = L.nozzle(i), k = clamp(1 - j.vol / Math.max(0.01, j.vol + 0.2), 0, 1);

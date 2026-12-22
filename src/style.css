@@ -30,6 +30,8 @@ body {
 .timer small { font-size: 9px; color: var(--steel); }
 .timer.mid { --tc: var(--coin); }
 .timer.alarm { --tc: var(--berry); animation: alarm .45s ease-in-out infinite alternate; }
+.timer.hit { --tc: var(--berry); animation: tHit .5s ease-out; } /* 仮: あふれて時間が減った */
+@keyframes tHit { 0% { transform: scale(1.4); } 35% { transform: scale(.88) translateY(2px); } 100% { transform: none; } }
 @keyframes alarm { to { transform: scale(1.1); } }
 .coin { color: #a34a16; font-size: 14px; white-space: nowrap; }
 .coin b { color: var(--cream); }
@@ -105,4 +107,4 @@ body, #modal:has(#hero) {
 button:active { transform:translateY(2px); box-shadow:none; }
 summary { margin-top:13px; padding:8px; cursor:pointer; }
 .rank { background:#ffebae; padding:7px; border-radius:16px; }
-@media (prefers-reduced-motion:reduce) { .timer.alarm { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .timer.alarm, .timer.hit { animation:none; } }

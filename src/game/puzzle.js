@@ -186,11 +186,11 @@ export function needBy(g) {
 
 // 受け口からあふれる形（CFG.tank.spill）: この先ゼリー受けに入る量（ゼリー受け＋工場の中＋落ちる途中。凍ったものは数えない）
 export function projectedVol(g) { let v = tankFlavorVol(g); for (const b of g.bodies) if (!b.ice && !b.frozen) v += b.vol; for (const q of g.spawnQ) if (!q.frozen) v += 1; return v; }
-// この手（grp）を打つと、受け口×aim（欲しい味なら + aimNeed）を超えるか。自動ピックと確認スクリプト用。凍ったピース・前の形では false
-export function overAim(g, grp, aim = CFG.tank.spill.aim) {
+// この手（grp）を打つと、受け口＋plus（欲しい味なら さらに + aimNeed）を超えるか。自動ピックと確認スクリプト用。凍ったピース・前の形では false
+export function overAim(g, grp, plus = CFG.tank.spill.aimPlus) {
   if (!CFG.tank.spill.on || !grp || !grp.length) return false;
   const p = at(g, grp[0][0], grp[0][1]); if (!p || p.frozen) return false;
-  return projectedVol(g) + grp.length > aim * g.S.cap + (needBy(g)[p.t] > 0.05 ? CFG.tank.spill.aimNeed : 0) + 1e-6;
+  return projectedVol(g) + grp.length > g.S.cap + plus + (needBy(g)[p.t] > 0.05 ? CFG.tank.spill.aimNeed : 0) + 1e-6;
 }
 
 // おすすめのマッチ。足りない味を優先し、余っている味は避ける。満杯のときは、いま送れる味だけ（canMake）

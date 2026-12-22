@@ -42,7 +42,7 @@ const PROFILES = {
 // churn=wait で待ちはじめてこの秒数たっても欲しい味の手が出ないとき、いちばん害の少ない手（bestGroup）で盤面を動かす（人がやること）。
 //       0=待ち続ける（PR #3 までの挙動。--p churn=0 で再現）
 // target=受け口からあふれる形で、欲しい味でなくても ためておく量（受け口の何割まで。既定1＝ギリギリまで。0.5 で前の形と同じ「半分まで」）
-// fill=受け口からあふれる形での、ためる量の目安（ゼリー受け＋工場の中＋落ちる途中 が 受け口の何倍まで。工場の中は客が吸うあいだに減るので、
+// fill=受け口からあふれる形での、ためる量の目安（ゼリー受け＋工場の中＋落ちる途中 が 受け口＋(fill−1)×はじめの受け口(14) まで。工場の中は客が吸うあいだに減るので、
 //   1.5 でゼリー受けがほぼギリギリ＝いい匂いの帯。beginner は気にしない(9)、casual はおおざっぱ(2)。2026-12-23）
 // beginner と expert は 2026-12-21 に追加（目標難易度＝要判断10 の材料。既存3種の結果は変わらない）
   beginner: { tap: 2.2, boost: 0, cut: 0, miss: 0.5, gacha: false, wait: false, pick: 'random', fill: 9 }, // 盤面を眺めながらゆっくり。ガチャを買わない、ごほうびは適当
@@ -91,7 +91,7 @@ function overBrim(g, P, mv) {
   const p = g.grid[mv[0]][mv[1]]; if (!p || p.frozen) return false;
   // 欲しい味（待っている客が足りない味）なら、needOver だけ あふれてもよい（少し時間を払っても客を待たせない）
   const over = PZ.needBy(g)[p.t] > 0.05 ? (P.needOver ?? 3) : 0;
-  return projected(g) + PZ.findGroup(g, mv[0], mv[1]).length > (P.fill ?? 1) * g.S.cap + over + 1e-6;
+  return projected(g) + PZ.findGroup(g, mv[0], mv[1]).length > g.S.cap + ((P.fill ?? 1) - 1) * CFG.tank.cap + over + 1e-6; // 受け口＋(fill−1)×はじめの受け口（大型ゼリー受けで受け口が広がっても、のりしろは同じ）
 }
 
 // 欲しい味（待っている客に足りない味）の、いちばん大きいマッチ
@@ -122,7 +122,7 @@ function playDay(g, P, brain) {
             if (b) {
               const fill = TK.tankFlavorVol(g) / g.S.cap, t = g.grid[b.x][b.y].t;
               // 受け口からあふれる形では、target（受け口の何割）まで ためるのも役に立つ手（ギリギリ＝いい匂いをねらう）。前の形は半分まで
-              const room = CFG.tank.spill.on ? projected(g) + b.g.length <= (P.target ?? 1) * g.S.cap + 1e-6 : fill < 0.5;
+              const room = CFG.tank.spill.on ? projected(g) + b.g.length <= g.S.cap + ((P.target ?? 1) - 1) * CFG.tank.cap + 1e-6 : fill < 0.5;
               const useful = b.why === 'useful' || (b.why !== 'reshuffle' && (b.frozen || PZ.needBy(g)[t] > 0 || room));
               if (!useful && P.wait && CFG.tank.spill.on) { const nb = bestNeeded(g); if (nb) { mv = [nb.x, nb.y]; waitFrom = null; } } // ためる余地がないなら、欲しい味の手をさがす（前の形では満杯のとき本体がこれを選んでいた）
               if (mv) {}
@@ -237,12 +237,13 @@ for (const name of profs) {
   const rUsed = runs.map(r => r.retries).sort((a, b) => a - b);
   const nDays = runs.reduce((a, r) => a + r.days.length, 0), churn = runs.reduce((a, r) => a + r.churns, 0) / nDays;
   const tries = runs.flatMap(r => r.days), ovf = tries.filter(x => x.overflow).length / tries.length, fails = tries.filter(x => !x.cleared), ovfShare = fails.length ? fails.filter(x => x.overflow).length / fails.length : 0;
-  summary.push({ name, surv, churn, ovf, ovfShare, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
+  const ovfs = tries.filter(x => x.overflow), ovfMet = ovfs.length ? ovfs.filter(x => x.earned >= x.quota).length / ovfs.length : 0; // あふれた日のうち、ノルマはもう届いていた割合
+  summary.push({ name, surv, churn, ovf, ovfShare, ovfMet, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
   if (opt.verbose) for (const r of runs.slice(0, 3)) console.log('seed', r.seed, 'parts', JSON.stringify(r.own), r.days.map(d => `D${d.day}:${d.earned}/${d.quota}${d.cleared ? '' : '×'}`).join(' '));
 }
 if (summary.length) { // 腕前ごとの「何日目までクリアできたか」を1表に
   console.log(`\n=== 生き残り（DAY N をクリアした割合、やり直し${opt.retries}回まで） seeds=${opt.seeds}`);
-  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日 あふれ/挑戦 失敗のうちあふれ');
-  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)} ${(r.ovf * 100).toFixed(0).padStart(8)}% ${(r.ovfShare * 100).toFixed(0).padStart(10)}%`);
+  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日 あふれ/挑戦 失敗のうちあふれ あふれのうちノルマ済');
+  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)} ${(r.ovf * 100).toFixed(0).padStart(8)}% ${(r.ovfShare * 100).toFixed(0).padStart(10)}% ${(r.ovfMet * 100).toFixed(0).padStart(12)}%`);
 }
 if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

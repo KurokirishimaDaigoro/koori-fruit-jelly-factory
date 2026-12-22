@@ -1,11 +1,13 @@
-後半の状態の確認（2026-12-21、実ブラウザ Chromium 390×844、?seed=21&notut&speed=2）
-パーツを上限まで（5席・8か所に ×3/×4 カッター・盤面 9×5・ホールド3・カップ3・吸引ポンプ3 など）、DAY 9（おまつり・霜・5種・2味の客）
-後半の状態 {"day":9,"fest":true,"seats":5,"slots":8,"cols":9,"rows":5,"hold":3,"stocks":3,"quota":881}
-途中 {"time":28,"earned":2167,"quota":881,"cups":63,"jelly":321,"bodies":138,"full":"5.3","left":0}
-結果 {"h":"DAY 9 クリア！","parts":["カッター","トリプルカッター","ダイサー"]}  ← 上限のないパーツ（カッター3種）だけが残る。候補が尽きることはない
-次の日 {"day":10,"st":"play","quota":768}
-errors none
-
-気づいたこと（描画・性能、Codex へ）
-- ホールド3＋カップ3 でボタン列が2段になり、ゲーム画面が少し縮む（late-d9-busy.png）。
-- ×4 カッターを並べるとゼリーが細かくなり、ゼリー受けの塊が 300〜400 個になる。src/game の1刻み（1/60秒）は約1ms（このマシン、別の計測と同時）。スマホでは描画と合わせて余裕が小さい。
+DAY9 開店 {"day":9,"st":"play","t":75,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":54,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":74.9,"earned":0,"quota":881,"fest":true,"cap":38,"vol":0,"brimPx":54,"aroma":0,"spill":0,"q":0,"qcap":24,"lv":0,"jelly":0}
+  {"day":9,"st":"play","t":67.2,"earned":16,"quota":881,"fest":true,"cap":38,"vol":6,"brimPx":54,"aroma":0,"spill":0,"q":5,"qcap":24,"lv":0,"jelly":12}
+  {"day":9,"st":"play","t":57.7,"earned":243,"quota":881,"fest":true,"cap":38,"vol":27.4,"brimPx":54,"aroma":0,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":56}
+いい匂い {"day":9,"st":"play","t":54.7,"earned":315,"quota":881,"fest":true,"cap":38,"vol":33.4,"brimPx":54,"aroma":0.85,"spill":0,"q":7,"qcap":24,"lv":0,"jelly":70}
+  {"day":9,"st":"play","t":48.3,"earned":527,"quota":881,"fest":true,"cap":38,"vol":33.6,"brimPx":54,"aroma":1,"spill":0,"q":10,"qcap":24,"lv":0,"jelly":75}
+  {"day":9,"st":"play","t":39.1,"earned":869,"quota":881,"fest":true,"cap":38,"vol":31.7,"brimPx":54,"aroma":1,"spill":0,"q":14,"qcap":24,"lv":1,"jelly":75}
+行列の警告 {"day":9,"st":"play","t":33.9,"earned":1079,"quota":881,"fest":true,"cap":38,"vol":32,"brimPx":54,"aroma":1,"spill":0,"q":17,"qcap":24,"lv":2,"jelly":74}
+  {"day":9,"st":"play","t":30,"earned":1216,"quota":881,"fest":true,"cap":38,"vol":29.4,"brimPx":54,"aroma":1,"spill":0,"q":18,"qcap":24,"lv":2,"jelly":66}
+DAY9 の終わり {"day":9,"st":"closing","t":23,"earned":1452,"quota":881,"fest":true,"cap":38,"vol":30,"brimPx":54,"aroma":1,"spill":0,"q":24,"qcap":24,"lv":3,"jelly":60}
+結果画面: 行列があふれて閉店… / 9日目：のこり 23秒で お客さんが 24人をこえた / 売上 1452 / ノルマ 881 / 路地裏の人気屋台 / 次のランクまで あと 40 杯 / スコア 15170（ベスト 15170） / 9日目 をもう一度 / パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします / 1日目 からはじめる
+次の日 {"day":9,"st":"play","t":64,"earned":222,"quota":749,"fest":true,"cap":38,"vol":31.9,"brimPx":54,"aroma":1,"spill":0,"q":2,"qcap":24,"lv":0,"jelly":69}
+コンソールエラー 0 

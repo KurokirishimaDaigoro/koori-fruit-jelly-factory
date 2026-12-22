@@ -23,8 +23,9 @@ export function bodiesFull(g) { // 工場の中のフルーツが多すぎる
   for (const b of g.bodies) if (!b.ice) n++;
   return n > CFG.factory.maxBodies + (g.S.cap - CFG.tank.cap) * 2;
 }
-// 受け口からあふれる形（CFG.tank.spill.on）では、ゼリー受けが満杯でもパズルは止まらない。止まるのは工場の中のフルーツが多すぎるときだけ
-export function factoryFull(g) { return bodiesFull(g) || (!CFG.tank.spill.on && tankFlavorVol(g) >= g.S.cap - 0.5); }
+// パズルが止まる「いっぱい」。受け口からあふれる形（CFG.tank.spill.on）では止まらない（置ける量は無限）。
+// 工場に入りきらないフルーツは、入る瞬間にそのままつぶれてゼリーになって落ちる（stepFactory。2026-12-23 kawa「工場がいっぱいと出る不具合」）
+export function factoryFull(g) { return CFG.tank.spill.on ? false : bodiesFull(g) || tankFlavorVol(g) >= g.S.cap - 0.5; }
 
 function splitBody(g, b, n, born, nx, ny, kick) {
   const nf = b.frac / n, out = [];
@@ -164,11 +165,25 @@ function phys(g, dt, born) {
   }
 }
 
+// 工場の中のフルーツ（氷以外）が上限を超えているか（入ろうとしているものは数えない）
+function overFull(g) { let n = 0; for (const b of g.bodies) if (!b.ice) n++; return n >= CFG.factory.maxBodies + (g.S.cap - CFG.tank.cap) * 2; }
+// 工場に入りきらないフルーツ: そのままつぶれて、ゼリー（凍っていれば氷ゼリー）になって瓶の底から落ちる。受け口を超えればあふれる
+function crushOver(g, s) {
+  const x = clamp(s.x, g.L.tx0 + 14, g.L.jarR - 14);
+  if (s.frozen) { spawnJelly(g, s.t, true, 1, x); g.stats.iceMade += 1; g.emit('iceJelly', { x, y: g.L.bot, t: s.t, vol: 1, over: true }); }
+  else { spawnJelly(g, s.t, false, 1, x); g.stats.jellyMade[s.t] += 1; g.emit('jelly', { x, y: g.L.bot, t: s.t, vol: 1, r: g.L.R, over: true }); }
+  g.stats.crushOver = (g.stats.crushOver || 0) + 1;
+}
+
 export function stepFactory(g, dt) {
   const L = g.L;
   for (const s of g.spawnQ) {
     s.d -= dt;
-    if (s.d <= 0) { const b = mkBody(g, s.t, s.frozen, 1, clamp(s.x, L.A0 + L.R + 4, L.A1 - 8), L.fy - L.R); b.vy = 60; g.bodies.push(b); s.done = true; }
+    if (s.d <= 0) {
+      s.done = true;
+      if (CFG.tank.spill.on && overFull(g)) { crushOver(g, s); continue; }
+      const b = mkBody(g, s.t, s.frozen, 1, clamp(s.x, L.A0 + L.R + 4, L.A1 - 8), L.fy - L.R); b.vy = 60; g.bodies.push(b);
+    }
   }
   g.spawnQ = g.spawnQ.filter(s => !s.done);
   g.bladeAng += CFG.factory.bladeRpm * g.S.rpm * dt; g.beltPhase += CFG.factory.beltSpeed * g.S.belt * dt;

@@ -16,7 +16,7 @@ export function quotaFor(day, ease = 0) {
   return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
 }
 
-const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0 });
+const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, metAt: null }); // metAt: ノルマを達成したときの残り秒（手応えの計測用）
 
 export class Game {
   // opts.tutorial: 最初の3ステップの吹き出しを出す / opts.tips: ワンショットの吹き出しを出す（どちらもボットは既定で出さない）

@@ -9,7 +9,7 @@ const OUT = process.argv[2] || 'docs/screens/queue';
 const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
 await page.goto('http://localhost:8080/?seed=7&speed=1');
-await page.evaluate(() => { localStorage.clear(); localStorage.setItem('kfj_tut', '3'); });
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('kfj_tut', '1'); });
 await page.reload();
 await page.waitForFunction(() => globalThis.__kfj && !document.getElementById('modal').hidden);
 await page.evaluate(async () => {

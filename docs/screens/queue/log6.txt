@@ -1,0 +1,8 @@
+DAY9 開店（ベンチ4）{"day":9,"st":"play","t":75,"q":0,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":0,"ovf":false}
+2列 {"day":9,"st":"play","t":58.5,"q":6,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":0,"ovf":false}
+5列目 {"day":9,"st":"play","t":28.7,"q":21,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":2,"ovf":false}
+危険 {"day":9,"st":"play","t":24.3,"q":24,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":3,"ovf":false}
+6列目まで {"day":9,"st":"play","t":21.2,"q":26,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":3,"ovf":false}
+閉店 {"day":9,"st":"closing","t":17.6,"q":28,"cap":28,"rows":6,"slot":15,"lastY":347.7,"trayTop":340.2,"lv":3,"ovf":true}
+結果画面: 行列があふれて閉店… / DAY 9：のこり 18秒で お客さんが 28人をこえた / 売上 0 / ノルマ 881 / はじめての屋台 / 次のランクまで あと 30 杯 / スコア 0（ベス�
+コンソールエラー 0 

@@ -7,6 +7,7 @@
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
 //   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
+//   node tools/bot.mjs --p unstick=wise      # 満杯の詰み解除の使い方（use=今まで／skip=使わない／wise=人らしく）
 //   node tools/bot.mjs --json out.json
 //   node tools/bot.mjs --profile expert --trace 31676 --days 2   # 1シードだけ、5秒ごとのゼリー受けと客を表示（詰まりの調査用）
 import { CFG } from '../src/game/config.js';
@@ -61,6 +62,21 @@ function randomGroup(g) {
   return c.length ? g.rng.pick(c) : null;
 }
 
+// unstick=skip: ゲームの詰み解除（CFG.tank.unstick）はそのままで、ボットだけ詰み解除の手を選ばない（ボットの打ち方か本体かの切り分け用。2026-12-23）
+// unstick=wise: 人がやりそうな使い方。欲しい味の凍ったピースを解凍する手と、欲しい味の凍ったピースのタップはすぐ打つ。
+//               それ以外の詰み解除の手（盤面を動かすだけ）は、churn 秒待っても欲しい味の手が出ないときだけ。欲しくない味の凍ったピースは送らない
+function bestFor(g, P) {
+  const mode = P.unstick || 'use';
+  if (mode === 'use' || !FA.factoryFull(g)) return PZ.bestGroup(g);
+  const on = CFG.tank.unstick; CFG.tank.unstick = false; const plain = PZ.bestGroup(g); CFG.tank.unstick = on;
+  if (mode === 'skip' || plain) return plain;
+  const b = PZ.bestGroup(g); if (!b) return null;
+  const need = PZ.needBy(g), t = g.grid[b.x][b.y].t;
+  if (b.frozen) return need[t] > 0.05 ? { ...b, why: 'useful' } : null;
+  const thaw = b.g.some(([a, c]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = g.grid[a + dx]?.[c + dy]; return q && q.frozen && need[q.t] > 0.05; }));
+  return { ...b, why: thaw || need[t] > 0.05 ? 'useful' : 'reshuffle' };
+}
+
 function playDay(g, P, brain) {
   let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false, waitFrom = null;
   while (g.state === 'play' || g.state === 'closing') {
@@ -73,12 +89,12 @@ function playDay(g, P, brain) {
           let mv = null;
           if (!full && brain.rng.next() < P.miss) mv = randomGroup(g);
           if (!mv) {
-            const b = PZ.bestGroup(g);
+            const b = bestFor(g, P);
             if (b) {
               const fill = TK.tankFlavorVol(g) / g.S.cap, t = g.grid[b.x][b.y].t;
-              const useful = b.frozen || PZ.needBy(g)[t] > 0 || fill < 0.5;
+              const useful = b.why === 'useful' || (b.why !== 'reshuffle' && (b.frozen || PZ.needBy(g)[t] > 0 || fill < 0.5));
               if (!P.wait || useful) { mv = [b.x, b.y]; waitFrom = null; }
-              else if (P.churn && !full) { // 待っている。長くなったら盤面を動かす
+              else if (P.churn && (!full || b.why === 'reshuffle')) { // 待っている。長くなったら盤面を動かす（wise の詰み解除は満杯でも）
                 if (waitFrom === null) waitFrom = g.time;
                 else if (waitFrom - g.time >= P.churn) { mv = [b.x, b.y]; waitFrom = null; brain.churns++; }
               }
@@ -156,7 +172,7 @@ function runSeed(seed, P) {
   return { seed, days, reached: g.day, retries, own: g.own, churns: brain.churns };
 }
 
-for (const s of opt.pset || []) { const [k, val] = s.split('='); for (const P of Object.values(PROFILES)) P[k] = val === 'true' ? true : val === 'false' ? false : +val; }
+for (const s of opt.pset || []) { const [k, val] = s.split('='); for (const P of Object.values(PROFILES)) P[k] = val === 'true' ? true : val === 'false' ? false : isNaN(+val) ? val : +val; }
 const profs = opt.profile === 'all' ? Object.keys(PROFILES) : opt.profile === 'core' ? ['casual', 'normal', 'good'] : opt.profile.split(',');
 const summary = [];
 const out = {};

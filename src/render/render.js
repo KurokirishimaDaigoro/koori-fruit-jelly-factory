@@ -72,7 +72,8 @@ export class Renderer {
         case 'last10': this.banner = { s: e.met ? 'のこり10秒' : 'のこり10秒！', t: 1.6, col: e.met ? COIN : BERRY }; break;
         case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
           if (e.note) this.texts.push({ x: 180, y: g.L.fy + g.L.fH * 0.5, s: e.note, col: e.fest ? COIN : STEEL, size: 13, life: 2.6 }); break; // 仮: 開店のひとこと
-        case 'dayEnd': this.banner = { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
+        case 'dayEnd': this.banner = e.overflow ? { s: 'あふれた…', t: 0.9, col: BERRY } : { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
+        case 'queueWarn': this.text(180, g.L.cy + 30, 'あふれそう！', BERRY, 13); break; // 仮
         case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
         case 'neko': { const n = g.L.neko; if (e.combo >= CFG.neko.minCombo) this.text(n.x - 6 + (Math.random() * 12 - 6), n.y - 34, '♪', e.combo >= 8 ? '#ff9fb3' : COIN, 12); break; }
         case 'melt': this.burst(e.x, e.y, '#e4f5ff', 4, 50, 'spark'); break;
@@ -267,7 +268,25 @@ export class Renderer {
       c.fillStyle = '#31505f'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
       if (cu) this.drawCust(g, cu, i, x);
     }
+    this.drawQueue(g);
     this.drawNeko(g);
+  }
+  // 行列のレーン（仮）。マスの数＝容量、玉の色＝並んでいる客の欲しい味。空きが少ないと赤く点滅
+  drawQueue(g) {
+    const c = this.c, Ln = g.L.lane, cap = g.queueCap(), n = g.queue.length, free = cap - n;
+    const warn = free <= CFG.queue.warn, a = warn ? 0.55 + 0.45 * Math.sin(this.t * (free <= 1 ? 14 : 8)) : 1;
+    const y = Ln.y, h = Ln.h;
+    rr(c, Ln.x0, y - h / 2, Ln.x1 - Ln.x0, h, h / 2); c.fillStyle = 'rgba(14,29,39,.85)'; c.fill();
+    c.strokeStyle = warn ? `rgba(240,98,120,${a})` : 'rgba(200,235,245,.35)'; c.lineWidth = warn ? 2 : 1; c.stroke();
+    c.font = `700 8px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = warn ? BERRY : CREAM;
+    c.fillText(`行列${n}/${cap}`, Ln.x0 + 5, y + 0.5);
+    const sp = Math.min(16, (Ln.x1 - Ln.sx0 - 6) / cap);
+    for (let k = 0; k < cap; k++) {
+      const x = Ln.sx0 + sp * (k + 0.5), cu = g.queue[k];
+      if (!cu) { c.strokeStyle = 'rgba(200,235,245,.25)'; c.lineWidth = 1; ell(c, x, y, 3, 3); c.stroke(); continue; }
+      c.fillStyle = FRUITS[cu.want[0]].color; ell(c, x, y, 3.8, 3.8); c.fill();
+      if (cu.want.length > 1) { c.fillStyle = FRUITS[cu.want[1]].color; ell(c, x + 2.2, y - 2, 1.9, 1.9); c.fill(); }
+    }
   }
   // まねきねこ（仮）。タップで手をふる。来客ブースト中は小さなゲージ
   drawNeko(g) {

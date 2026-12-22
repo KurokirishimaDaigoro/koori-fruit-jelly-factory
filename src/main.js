@@ -65,9 +65,9 @@ function showResult() {
     $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
-    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>${rankHTML()}
+    openModal(`${g.overflowed ? `<h2>行列があふれて閉店…</h2><p>DAY ${g.day}：のこり ${Math.ceil(g.time)}秒で お客さんが ${g.queueCap()}人をこえた<br>売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>` : `<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>`}${rankHTML()}
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
-      <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
+      <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします</p>
       <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
     $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
     $('mRe').onclick = () => { closeModal(); g = newGame(); g.start(); };

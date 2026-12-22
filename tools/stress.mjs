@@ -4,7 +4,7 @@
 //   - 例外が出ない／位置と速度が有限で画面の中
 //   - ゼリーの量が合う: 開店時の在庫 + 今日つくった量 = 今の在庫（受け・コップ・吸い込み中・カップ）+ 売った + 帰った客の分 + 溶けた氷
 //   - 詰み: 客が待っているのに30秒以上1杯も売れない区間（原因の調査用に状態を出す）
-//   node tools/stress.mjs [--seeds 24] [--first 1] [--from 6] [--days 6] [--parts max|random|none]   （--first で何番目のシードから。並列に分けるとき）
+//   node tools/stress.mjs [--give stock=3] [--seeds 24] [--first 1] [--from 6] [--days 6] [--parts max|random|none]   （--first で何番目のシードから。並列に分けるとき）
 import { CFG, PARTS } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
 import { makeRng } from '../src/game/rng.js';
@@ -44,7 +44,12 @@ let skipped = 0, steps = 0, sales = 0, iceSpill = 0, spillSec = 0, days = 0;
 for (let s = FIRST; s < FIRST + SEEDS; s++) {
   const seed = s * 104729, g = new Game(seed), rng = makeRng(seed ^ 0x5bd1e995);
   g.start();
-  const parts = giveParts(g, rng);
+  let parts = giveParts(g, rng);
+  for (let i = 0; i < args.length; i++) if (args[i] === '--give') { // --give stock=3: パーツ（カッター以外）を必ず持たせる（上限まで）
+    const [id, n] = args[i + 1].split('='), p = PARTS.find(q => q.id === id);
+    while ((g.own[id] || 0) < Math.min(+n || 1, p.max || 3)) g.applyPart(p);
+    parts += ` +${id}×${g.own[id]}`;
+  }
   g.day = FROM - 1; g.nextDay();
   let tapT = 0, boostT = 0, cutT = 0, toolT = 0, lastSale = g.time, base = inv(g);
   const fail = (what, extra) => { problems.push({ seed, day: g.day, t: +g.time.toFixed(2), what, ...extra, parts }); };
@@ -81,6 +86,15 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
         if (g.queueLv < 0 || g.queueLv > 3) fail('行列の段階が範囲の外', { lv: g.queueLv });
         for (const c of g.cust) if (c && c.cup.vol > CFG.cup.size + 0.02) { fail('コップが1杯より多い', { v: +c.cup.vol.toFixed(3) }); break; }
         for (const k of g.stocks) if (k && k.vol > CFG.cup.size + 0.02) { fail('ゼリーカップが1杯より多い', { v: +k.vol.toFixed(3) }); break; }
+        if (g.state === 'play' && g.stockReach) { // カップの自動受け渡し（要判断29）: 取りに来ている人は行列にいて、カップはあり、選ばれておらず、1人1つまで
+          const seen = new Set();
+          g.stockReach.forEach((r, k) => { if (!r) return;
+            if (!g.stocks[k]) fail('取りに来ているのにカップがない', { k });
+            if (CFG.stock.auto.keepSel && g.stockSel === k) fail('選んでいるカップを取りに来ている', { k });
+            if (!g.queue.includes(r.cu)) fail('取りに来ている人が行列にいない', { k });
+            if (seen.has(r.cu)) fail('1人が2つのカップを取りに来ている', { k }); seen.add(r.cu);
+            if (!r.cu.want.includes(g.stocks[k] ? g.stocks[k].t : -1)) fail('欲しくない味のカップを取りに来ている', { k }); });
+        }
         if (g.state === 'play' || st0 === 'play') {
           if (Math.abs((g.stats.spillSec - (st0 === 'play' ? spill0 : 0)) - evSec) > 1e-6 && g.stats.spillSec >= spill0) fail('あふれの秒と出来事の秒が合わない', { stat: +(g.stats.spillSec - spill0).toFixed(4), ev: +evSec.toFixed(4) });
           if (ends > 1) fail('1刻みに閉店が2回', { ends });

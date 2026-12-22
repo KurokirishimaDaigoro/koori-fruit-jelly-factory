@@ -36,4 +36,9 @@ const evs = g => g.drainEvents().map(e => e.type);
   g.tapStock(0); const st = g.stocks[0], want = TK.priceOf(g, st); g.queue = [Object.assign(TK.newCust(g), { want: [0] })]; g.drainEvents();
   for (let i = 0; i < 60; i++) { g.arriveT = 1e9; g.step(1 / 60); } const sale = g.drainEvents().find(e => e.type === 'sale');
   ok(sale && st.ice > 0 && sale.price === want.price && sale.tier === want.tier && sale.from === 'queue', 'H 持っていったカップも、ふつうの値段（氷ぴったりボーナス込み）で売れる', { 氷の割合: +(st.ice / CFG.cup.size).toFixed(2), 段: sale && sale.tier, 値段: sale && sale.price, 見込み: want.price }); }
+// I) 取りに来ている途中で、そのお客さんが席に座った（席が空いた）: 同じ刻みで取りに来るのをやめ、カップは残る（席のお客さんには手で渡す）
+{ const g = setup([[0], [1]]); run(g, 0.3); const before = !!(g.stockReach && g.stockReach[0]);
+  g.cust[0] = null; g.drainEvents(); g.arriveT = 1e9; g.step(1 / 60);
+  const ev = g.drainEvents().filter(e => e.type === 'stockReach');
+  ok(before && !g.stockReach[0] && g.stocks[0] && g.cust[0] && g.cust[0].want[0] === 0 && ev.some(e => e.on === false), 'I 取りに来ている人が席に座ったら、同じ刻みでやめる（カップは残る）', { 前: before, 席: g.cust[0] && g.cust[0].want }); }
 console.log(bad ? `NG ${bad} 件` : 'すべて OK'); process.exit(bad ? 1 : 0);

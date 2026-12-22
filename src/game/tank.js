@@ -196,6 +196,8 @@ export function stepStockAuto(g, dt) {
     if (r.t >= A.delay) takeStock(g, k, r.cu);
   }
 }
+// 取りに来ていたお客さんが席に座ったら、取りに来るのはやめる（席のお客さんには手で渡す）。同じ刻みのうちに外す
+function dropReach(g, cu) { const R = g.stockReach; if (!R) return; for (let k = 0; k < R.length; k++) if (R[k] && R[k].cu === cu) { R[k] = null; g.emit('stockReach', { k, on: false }); } }
 function takeStock(g, k, cu) {
   const st = g.stocks[k], qi = g.queue.indexOf(cu), p = g.L.qSlot(qi, queueCap(g));
   g.queue.splice(qi, 1); g.stocks[k] = null; g.stockReach[k] = null; if (g.stockSel === k) g.stockSel = -1;
@@ -289,7 +291,7 @@ function arrive(g) { // 1人来る。席が空いていて行列が空なら、�
 function seatFromQueue(g) { // 空いた席へ、行列の先頭から順に
   for (let i = 0; i < g.cust.length && g.queue.length; i++) {
     if (g.cust[i]) continue;
-    const cu = g.queue.shift(); cu.st = 'in'; cu.t = 0; g.cust[i] = cu;
+    const cu = g.queue.shift(); cu.st = 'in'; cu.t = 0; g.cust[i] = cu; dropReach(g, cu);
     g.emit('custIn', { i, x: g.L.seatX(i) });
   }
 }

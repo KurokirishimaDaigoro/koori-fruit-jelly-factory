@@ -56,6 +56,7 @@
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
 | `stockFill` / `stockSel` / `stockShort` | k, t, ice | ゼリーカップ（渡したときは `sale`） |
+| `stockReach` / `stockTake` | {k, on, qi} / {k, qi, t, x, y} | カップの自動受け渡し（要判断29、`CFG.stock.auto`）。行列のお客さんが取りに来た／やめた、持っていった（続けて `sale` {i:-1, from:'queue', qi, x, y}）。取りに来ているあいだは `g.stockReach[k] = {cu, t}`。**Codex へ**: 仮表示は黄色の輪（`t/delay` で一周）と「カップ」の札。仕上げで、お客さんが手を伸ばす・カップがお客さんへ飛んでいく動きと、ボタン側の「←取りに来た」をお願いしたい |
 | `neko` | combo, boost, full | まねきねこをタップした（combo≥3 で♪、音は元の sfxNeko）。full=満杯中で強い効き（案イの試作。既定は `CFG.neko.fullOn: false` なので、ふだんは false） |
 | `tip` / `tutDone` | key | ワンショットの吹き出しが出た／チュートリアル完了（main.js が保存） |
 

@@ -132,7 +132,14 @@ function returnJelly(g, t, ice, vol, x, y) {
 // ---- 行列 ----
 export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0);
 // 警告の段階 0〜3（埋まった割合が CFG.queue.warn の何番目まで来たか）
-export function queueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
+// 行列の危険度の段階。上がるのはしきい値ちょうど、下がるのはしきい値より warnHyst 下まで減ってから（客が1人座るたびに段階が上下してサイレンが強に戻るのを防ぐ）
+export function rawQueueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
+export function queueLevel(g) {
+  const W = CFG.queue.warn, f = g.queue.length / queueCap(g), raw = rawQueueLevel(g); let lv = g.queueLv || 0;
+  if (raw >= lv) return raw;
+  while (lv > raw && f < W[lv - 1] - CFG.queue.warnHyst) lv--;
+  return lv;
+}
 // いまの来客間隔（平均、秒）。DAY ごとに短く、1日のうちでも閉店に向けて短く。ベル・おまつり・もう一度のおまけを掛ける
 export function arriveGap(g) {
   const Q = CFG.queue;

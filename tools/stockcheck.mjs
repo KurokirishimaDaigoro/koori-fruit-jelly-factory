@@ -1,0 +1,39 @@
+// カップの自動受け渡し（CFG.stock.auto、要判断29）の確認（ブラウザなし）
+//   node tools/stockcheck.mjs
+import { CFG, PARTS } from '../src/game/config.js';
+import { Game, TK } from '../src/game/game.js';
+let bad = 0;
+const ok = (c, what, info) => { console.log(`${c ? 'OK  ' : 'NG  '} ${what}${info ? '  ' + JSON.stringify(info) : ''}`); if (!c) bad++; };
+// 受けに味0 を入れて、カップを1つ満たした状態。客は来させない。行列に want の客を並べる
+function setup(wants, { stocks = 1 } = {}) {
+  const g = new Game(11); g.start();
+  for (let i = 0; i < stocks; i++) g.applyPart(PARTS.find(p => p.id === 'stock'));
+  g.cust = g.cust.map(() => ({ want: [4], p: 999, mp: 999, st: 'wait', t: 0, look: 0, boost: 0, cup: { vol: 0, mix: [0, 0, 0, 0, 0], ice: 0, cur: null } })); // 席はふさいでおく（味4、受けにない）
+  while (TK.tankFlavorVol(g) < 8) TK.spawnJelly(g, 0, false, 1, 150);
+  for (let i = 0; i < 120; i++) TK.stepTank(g, 1 / 60);
+  for (let k = 0; k < stocks; k++) g.tapStock(k);
+  g.queue = wants.map(w => { const c = TK.newCust(g); c.want = w; return c; });
+  return g;
+}
+const run = (g, sec) => { for (let i = 0; i < sec * 60; i++) { g.arriveT = 1e9; g.step(1 / 60); } };
+const evs = g => g.drainEvents().map(e => e.type);
+{ const g = setup([[2], [0], [1]]); const e0 = g.earned; g.drainEvents(); run(g, 0.5); const mid = g.stocks[0] !== null && g.queue.length === 3;
+  run(g, 0.5); const ev = evs(g);
+  ok(mid && g.stocks[0] === null && g.queue.length === 2 && g.queue.every(c => !c.want.includes(0)) && g.earned > e0 && ev.includes('stockReach') && ev.includes('stockTake') && ev.includes('sale'),
+    'A 行列の2番目の客（味0）が、0.8秒でカップを持っていく（売れて、行列が1人へる）', { 途中でまだある: mid, 売上: g.earned - e0, 行列: g.queue.length, 出来事: [...new Set(ev)].join(',') }); }
+{ const g = setup([[0]]); g.tapStock(0); /* 選ぶ＝とっておく */ run(g, 2);
+  ok(g.stocks[0] !== null && g.queue.length === 1, 'B 選んでいる（光っている）カップは持っていかない', { カップ: !!g.stocks[0], 行列: g.queue.length });
+  g.tapStock(0); run(g, 1); ok(g.stocks[0] === null && g.queue.length === 0, 'B もう一度タップして選ぶのをやめると、持っていく'); }
+{ const g = setup([[1], [2]]); run(g, 2); ok(g.stocks[0] !== null && g.queue.length === 2, 'C 合う客がいなければ、持っていかない'); }
+{ const g = setup([[1], [0]]); run(g, 0.4); g.tapStock(0); run(g, 2);
+  ok(g.stocks[0] !== null, 'D 取りに来ている途中で選ぶと、やめる（とっておける）', { 出来事: [...new Set(evs(g))].join(',') }); }
+{ CFG.stock.auto.scope = 'front'; const g = setup([[1], [0]]); run(g, 2); CFG.stock.auto.scope = 'queue';
+  ok(g.stocks[0] !== null, 'E scope=front: 先頭が合わなければ、2番目の客は取りに来ない'); }
+{ const g = setup([[0], [0]], { stocks: 2 }); run(g, 1.2); ok(g.stocks.every(s => s === null) && g.queue.length === 0, 'F カップ2つ・合う客2人: 1人1つずつ持っていく', { 行列: g.queue.length }); }
+{ CFG.stock.auto.on = false; const g = setup([[0]]); run(g, 2); CFG.stock.auto.on = true; ok(g.stocks[0] !== null, 'G auto.on=false なら、前と同じ（持っていかない）'); }
+{ const g = new Game(11); g.start(); g.applyPart(PARTS.find(p => p.id === 'stock')); g.cust = g.cust.map(() => ({ want: [4], p: 999, mp: 999, st: 'serve', t: -1e9, look: 0, boost: 0, cup: { vol: 0, mix: [0, 0, 0, 0, 0], ice: 0, cur: null } })); // 席は「売れて帰るところ」でふさぐ（氷を吸わない）
+  while (TK.tankFlavorVol(g) < 8) TK.spawnJelly(g, 0, false, 1, 150); TK.spawnJelly(g, 0, true, 1, 150); for (let i = 0; i < 120; i++) TK.stepTank(g, 1 / 60);
+  g.tapStock(0); const st = g.stocks[0], want = TK.priceOf(g, st); g.queue = [Object.assign(TK.newCust(g), { want: [0] })]; g.drainEvents();
+  for (let i = 0; i < 60; i++) { g.arriveT = 1e9; g.step(1 / 60); } const sale = g.drainEvents().find(e => e.type === 'sale');
+  ok(sale && st.ice > 0 && sale.price === want.price && sale.tier === want.tier && sale.from === 'queue', 'H 持っていったカップも、ふつうの値段（氷ぴったりボーナス込み）で売れる', { 氷の割合: +(st.ice / CFG.cup.size).toFixed(2), 段: sale && sale.tier, 値段: sale && sale.price, 見込み: want.price }); }
+console.log(bad ? `NG ${bad} 件` : 'すべて OK'); process.exit(bad ? 1 : 0);

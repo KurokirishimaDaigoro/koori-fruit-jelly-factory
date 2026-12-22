@@ -157,15 +157,52 @@ export function priceOf(g, cup) {
 }
 
 function sell(g, i) {
-  const cu = g.cust[i], q = priceOf(g, cu.cup);
+  const cu = g.cust[i];
+  cu.st = 'serve'; cu.t = 0;
+  saleOf(g, cu, { i, x: g.L.seatX(i) });
+}
+// 売れたときの共通の処理（席のお客さん・行列からカップを持っていったお客さん）
+function saleOf(g, cu, where) {
+  const q = priceOf(g, cu.cup);
   g.combo = comboLive(g) ? g.combo + 1 : 0; g.lastSale = g.pt;
   g.cups++; g.dayCups++;
   const wasMet = g.earned >= g.quota;
   g.coins += q.price; g.earned += q.price; g.score += q.price * 10 + (q.tier === 2 ? 50 : 0);
-  cu.st = 'serve'; cu.t = 0;
   g.stats.sales++; g.stats.soldVol += cu.cup.vol;
-  g.emit('sale', { i, x: g.L.seatX(i), price: q.price, tier: q.tier, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
+  g.emit('sale', { ...where, price: q.price, tier: q.tier, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
   if (!wasMet && g.earned >= g.quota) { g.stats.metAt = g.time; g.emit('quota'); }
+}
+
+// ---- カップの自動受け渡し（CFG.stock.auto、要判断29）: 行列のお客さんが、欲しい味のカップを取りに来て持っていく ----
+// g.stockReach[k] = { cu, t }: カップ k を取りに来ているお客さん（行列の中）と、来てからの秒。delay で持っていく
+// 出来事: stockReach {k, on, qi}（来た／やめた）、stockTake {k, qi, t, x, y}（持っていった。続けて sale {from:'queue'}）
+export function stepStockAuto(g, dt) {
+  const A = CFG.stock.auto;
+  if (!A || !A.on || !g.stocks.length) { g.stockReach = []; return; }
+  const R = g.stockReach || (g.stockReach = []);
+  for (let k = 0; k < g.stocks.length; k++) {
+    const st = g.stocks[k]; let r = R[k];
+    if (r && (!st || (A.keepSel && g.stockSel === k) || !g.queue.includes(r.cu))) { R[k] = r = null; g.emit('stockReach', { k, on: false }); }
+    if (!st || (A.keepSel && g.stockSel === k)) continue;
+    if (!r) {
+      const n = A.scope === 'front' ? Math.min(1, g.queue.length) : g.queue.length;
+      for (let qi = 0; qi < n; qi++) {
+        const cu = g.queue[qi];
+        if (cu.want.includes(st.t) && !R.some(x => x && x.cu === cu)) { R[k] = r = { cu, t: 0 }; g.emit('stockReach', { k, on: true, qi }); break; }
+      }
+      if (!r) continue;
+    }
+    r.t += dt;
+    if (r.t >= A.delay) takeStock(g, k, r.cu);
+  }
+}
+function takeStock(g, k, cu) {
+  const st = g.stocks[k], qi = g.queue.indexOf(cu), p = g.L.qSlot(qi, queueCap(g));
+  g.queue.splice(qi, 1); g.stocks[k] = null; g.stockReach[k] = null; if (g.stockSel === k) g.stockSel = -1;
+  cu.cup = { vol: st.vol, mix: st.mix.slice(), ice: st.ice, cur: null };
+  g.stats.stockGives++; g.stats.stockAuto = (g.stats.stockAuto || 0) + 1;
+  g.emit('stockTake', { k, qi, t: st.t, x: p.x, y: p.y });
+  saleOf(g, cu, { i: -1, from: 'queue', qi, x: p.x, y: p.y });
 }
 
 function releaseCur(g, cu, i) {

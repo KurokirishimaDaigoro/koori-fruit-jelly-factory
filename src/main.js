@@ -36,16 +36,17 @@ const HOW = `<ul class="how">
 </ul>`;
 
 function showTitle() {
-  openModal(`<h1>こおりフルーツ工場<br>ゼリー版</h1>
+  openModal(`<canvas id="hero" width="560" height="272" aria-hidden="true"></canvas><h1>こおりフルーツ工場<br><span>ゼリー版</span></h1>
     <p>そろえて、切って、ぷるぷるゼリーに。<br>お客さんが欲しい味だけ吸っていく。</p>
     ${best ? `<p>ベストスコア <b>${best}</b></p>` : ''}
     <button class="big" id="mGo" type="button">開店する</button>
     <details><summary>あそびかたを見る</summary>${HOW}</details>`);
+  R.titleArt($('hero'));
   $('mGo').onclick = () => { A.init(); closeModal(); g.start(); };
 }
 function showMenu() {
   const dbg = location.hash === '#debug' ? `<p><button class="ghost" data-d="coin" type="button">+200コイン</button><button class="ghost" data-d="time" type="button">のこり11秒</button><button class="ghost" data-d="quota" type="button">ノルマ達成</button></p>` : '';
-  openModal(`<h2>ひとやすみ</h2><p>DAY ${g.day}・これまでに <b>${g.cups}杯</b> 販売</p>${rankHTML()}
+  openModal(`<h2>ひとやすみ</h2><p>${g.day}日目・これまでに <b>${g.cups}杯</b> 販売</p>${rankHTML()}
     <button class="ghost" id="oSnd" type="button"></button><button class="ghost" id="oShk" type="button"></button>${dbg}
     <details><summary>あそびかた</summary>${HOW}</details>
     <button class="big" id="mGo" type="button">つづける</button>`);
@@ -60,15 +61,15 @@ const rankHTML = () => `<p class="rank">${g.rankName()}</p>` + (g.rankNext() ? `
 function showResult() {
   if (g.cleared && !g.choices) return; // ごほうびは選択ずみ（カッターの置き場所を選んでいる途中など）
   if (g.cleared) {
-    openModal(`<h2>DAY ${g.day} クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>${rankHTML()}
+    openModal(`<h2>${g.day}日目 クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>${rankHTML()}
       <p>ごほうびのパーツを1つ選べます</p><div class="parts">${g.choices.map((p, i) => partHTML(p, 'button', i)).join('')}</div>`);
     $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
-    openModal(`${g.overflowed ? `<h2>行列があふれて閉店…</h2><p>DAY ${g.day}：のこり ${Math.ceil(g.time)}秒で お客さんが ${g.queueCap()}人をこえた<br>売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>` : `<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>`}${rankHTML()}
+    openModal(`${g.overflowed ? `<h2>行列があふれて閉店…</h2><p>${g.day}日目：のこり ${Math.ceil(g.time)}秒で お客さんが ${g.queueCap()}人をこえた<br>売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>` : `<h2>あと ${g.quota - g.earned} で閉店…</h2><p>${g.day}日目：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>`}${rankHTML()}
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
-      <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします</p>
-      <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
+      <button class="big" id="mRetry" type="button">${g.day}日目 をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします</p>
+      <button class="ghost" id="mRe" type="button">1日目 からはじめる</button>`);
     $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
     $('mRe').onclick = () => { closeModal(); g = newGame(); g.start(); };
   }
@@ -155,7 +156,7 @@ let last = 0, acc = 0, hudT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (!modalOpen) { acc += dt * SPEED; let n = 0; const max = 4 * SPEED; while (acc >= STEP && n < max) { g.step(STEP); acc -= STEP; n++; } if (n === max) acc = 0; }
-  const evs = g.drainEvents(); R.onEvents(g, evs); A.onEvents(evs);
+  const evs = R.cues(g, g.drainEvents()); R.onEvents(g, evs); A.onEvents(evs);
   if (!tutDone && evs.some(e => e.type === 'tutDone')) { tutDone = true; save('kfj_tut', '1'); }
   R.update(dt * SPEED); R.draw(g);
   // 結果画面は「result に入ったとき」1回だけ出す。カッター報酬の配置中（state は result のまま）に出し直さない

@@ -1,9 +1,10 @@
-// 描画（初版・Opus作の仮実装。Codex に引き継ぎ予定 → docs/HANDOFF.md）
+// 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
+import { tankFlavorVol } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
-const INK = '#0e1d27', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
+const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
 const FONT = '"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
 const DFONT = '"Mochiy Pop One","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
 const rgb = (a, al = 1) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
@@ -30,6 +31,15 @@ export class Renderer {
   toLogical(cx, cy) { const r = this.cv.getBoundingClientRect(); return { x: (cx - r.left - this.ox) / this.scale, y: (cy - r.top - this.oy) / this.scale }; }
 
   // ---------- 出来事 → 演出 ----------
+  // 音と描画に同じフレームで渡す。ゲーム側のイベント列は変更しない。
+  cues(g, evs) {
+    const cues = evs.slice();
+    const rank = g.rankIndex();
+    if (rank > this.rank && evs.some(e => e.type === 'sale')) cues.push({type:'rankUp'});
+    this.rank = rank;
+    return cues;
+  }
+
   onEvents(g, evs) {
     for (const e of evs) {
       const F = FRUITS[e.t];
@@ -56,21 +66,34 @@ export class Renderer {
           this.fx.push({ type: 'ring', x: e.x, y: e.y, life: 0.3, max: 0.3, col: e.type === 'jelly' ? rgb(F.jelly) : '#d8f3ff', s: 30 });
           this.kick(0.8);
           break;
+        case 'jellyLand': case 'suckStart':
+          this.burst(e.x,e.y,'#ffa627',4,80,'spark');
+          break;
         case 'sale': {
-          const y = g.L.cy + 30;
+          const y = g.L.ty1 - 10;
           this.text(e.x, y, '+' + e.price, COIN, 19);
           if (e.combo >= 1) this.text(e.x, y - 40, 'れんぞく ×' + (1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * e.combo)).toFixed(1), MINT, 12);
           if (e.tier === 2) this.text(e.x, y - 22, '氷ちょうどいい！', '#bfeaff', 12);
           else if (e.tier === -1) this.text(e.x, y - 22, '氷おおすぎ…', STEEL, 12);
-          this.burst(e.x, y, COIN, 6, 90, 'spark');
+          const level = Math.min(4,e.combo);
+          this.burst(e.x,y,COIN,6+level*2,100,'spark');
+          if (!this.reduce) for(let i=0;i<=level;i++) {
+            this.fx.push({type:'coin',x:e.x+18,y,life:.58,max:.58,dx:12*(i-level/2),height:38+i*6});
+          }
           break;
         }
         case 'leave': this.text(e.x, g.L.cy + 30, 'まてない…', STEEL, 12); break;
         case 'boost': this.fx.push({ type: 'ring', x: e.x, y: g.L.ty1, life: 0.35, max: 0.35, col: MINT, s: 40 }); break;
         case 'full': this.text(180, g.L.fy + 40, '工場がいっぱい！', BERRY, 14); break;
-        case 'quota': this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
+        case 'rankUp':
+          this.banner = {s:'ランクアップ！', t:1.9, col:CREAM};
+          this.burst(180,g.L.fy+80,BERRY,30,240,'shard');
+          break;
+        case 'quota':
+          for (const x of [80,280]) this.burst(x,g.L.fy+90,COIN,20,200,'shard');
+          this.banner = { s: 'ノルマ達成！', t: 1.6, col: COIN }; break;
         case 'last10': this.banner = { s: e.met ? 'のこり10秒' : 'のこり10秒！', t: 1.6, col: e.met ? COIN : BERRY }; break;
-        case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
+        case 'dayStart': this.banner = { s: e.day + '日目' + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
           if (e.note) this.texts.push({ x: 180, y: g.L.fy + g.L.fH * 0.5, s: e.note, col: e.fest ? COIN : STEEL, size: 13, life: 2.6 }); break; // 仮: 開店のひとこと
         case 'dayEnd': this.banner = e.overflow ? { s: 'あふれた…', t: 0.9, col: BERRY } : { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
         case 'queueWarn': if (e.level >= 2) this.kick(1.2); break; // 仮: 段階が上がった瞬間に小さくゆらす（文字は drawQueueAlarm）
@@ -107,53 +130,97 @@ export class Renderer {
   draw(g) {
     const c = this.c;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.fillStyle = INK; c.fillRect(0, 0, this.cw, this.ch);
+    c.clearRect(0, 0, this.cw, this.ch);
     const s = this.scale * this.dpr;
     let sx = 0, sy = 0;
     if (this.shake > 0) { const ph = this.t * 70; sy = Math.sin(ph) * this.shake; if (this.shake >= 1.6) sx = Math.cos(ph * 1.3) * this.shake * 0.7; }
     c.setTransform(s, 0, 0, s, (this.ox + sx * this.scale) * this.dpr, (this.oy + sy * this.scale) * this.dpr);
     c.save(); c.beginPath(); c.rect(0, 0, 360, 640); c.clip();
-    this.drawFactory(g); this.drawPuzzle(g); this.drawShop(g);
+    c.drawImage(this.interior(g.L),0,0,360,640);
+    c.save(); c.beginPath(); c.rect(0,g.L.fy,360,g.L.fH); c.clip();
+    this.drawFactory(g); c.restore();
+    this.drawPuzzle(g); this.drawShop(g);
     this.drawLast10(g);
     this.drawFx(g);
     this.drawQueueAlarm(g);
     c.restore();
   }
 
+  titleArt(canvas) {
+    const art = Object.create(this);
+    const c = art.c = canvas.getContext('2d');
+    c.scale(2, 2);
+    c.fillStyle = '#e9969355';
+    ell(c, 140, 119, 114, 12); c.fill();
+    art.drawFruit(0, 60, 85, 38, -0.32);
+    art.drawFruit(1, 218, 84, 35, 0.26);
+    art.jellyBlob(140, 67, 55, '#ff5081', false, .1, 0, 0);
+    for (const [x,y,r] of [[36,28,10],[78,14,5],[220,21,9],[263,56,5]]) {
+      c.fillStyle = '#ffbd23'; c.beginPath();
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4, d=i%2?r*.35:r;
+        c.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d*1.3);
+      }
+      c.fill();
+    }
+  }
+
   drawFruit(t, x, y, r, rot) {
-    const c = this.c, f = FRUITS[t];
-    c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(r, r);
+    this.sprites ??= [];
+    if (!this.sprites[t]) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 192;
+      const ctx = tile.getContext('2d');
+      ctx.translate(96,96); ctx.scale(75,75);
+      this.paintFruit(ctx,t);
+      this.sprites[t] = tile;
+    }
+    const c = this.c, d = r*1.28;
+    c.save(); c.translate(x,y); c.rotate(rot || 0);
+    c.imageSmoothingQuality = "high"; c.drawImage(this.sprites[t],-d,-d,2*d,2*d);
+    c.restore();
+  }
+
+  paintFruit(c,t) {
+    const f = FRUITS[t];
+    const glaze = c.createRadialGradient(-.36,-.48,.05,0,0,1);
+    glaze.addColorStop(0,'#fff8'); glaze.addColorStop(.47,'#fff0');
+    glaze.addColorStop(.84,'#7b12352b'); glaze.addColorStop(1,'#70112d66');
+    const fill = () => {
+      c.lineWidth=.065; c.strokeStyle='#70204799'; c.stroke();
+      c.fillStyle=f.color; c.fill(); c.fillStyle=glaze; c.fill();
+    };
     if (t === 0) {
-      c.beginPath(); c.moveTo(0, 1); c.bezierCurveTo(-1.3, 0.25, -1.08, -0.86, 0, -0.7); c.bezierCurveTo(1.08, -0.86, 1.3, 0.25, 0, 1); c.fillStyle = f.color; c.fill();
+      c.beginPath(); c.moveTo(0, 1); c.bezierCurveTo(-1.3, 0.25, -1.08, -0.86, 0, -0.7); c.bezierCurveTo(1.08, -0.86, 1.3, 0.25, 0, 1); fill();
       c.fillStyle = '#ffe9a8'; for (const [a, b] of [[-0.42, -0.05], [0.05, -0.25], [0.48, 0], [-0.12, 0.32], [0.26, 0.42], [-0.02, 0.68]]) { ell(c, a, b, 0.06, 0.09); c.fill(); }
       c.fillStyle = '#43a857'; c.beginPath(); c.moveTo(-0.66, -0.68); c.lineTo(-0.3, -0.84); c.lineTo(0, -1.08); c.lineTo(0.3, -0.84); c.lineTo(0.66, -0.68); c.lineTo(0.3, -0.5); c.lineTo(0, -0.62); c.lineTo(-0.3, -0.5); c.closePath(); c.fill();
     } else if (t === 1) {
-      ell(c, 0, 0, 0.96, 0.96); c.fillStyle = f.color; c.fill();
+      ell(c, 0, 0, 0.96, 0.96); fill();
       c.fillStyle = '#43a857'; ell(c, 0.22, -0.92, 0.3, 0.13, -0.5); c.fill(); c.fillStyle = '#6b4a2b'; ell(c, 0, -0.9, 0.08, 0.08); c.fill();
     } else if (t === 2) {
-      ell(c, 0, 0.04, 0.96, 0.94); c.fillStyle = f.color; c.fill(); c.save(); c.clip();
-      c.strokeStyle = 'rgba(240,255,215,.8)'; c.lineWidth = 0.07; ell(c, 0, 0, 0.42, 1.1); c.stroke(); ell(c, 0, 0, 1.2, 0.36); c.stroke(); ell(c, 0, 0, 0.85, 1.2); c.stroke(); c.restore();
+      ell(c, 0, 0.04, 0.96, 0.94); fill(); c.save(); c.clip();
+      c.strokeStyle = 'rgba(240,255,215,.5)'; c.lineWidth = 0.07; ell(c, 0, 0, 0.42, 1.1); c.stroke(); ell(c, 0, 0, 1.2, 0.36); c.stroke(); ell(c, 0, 0, 0.85, 1.2); c.stroke(); c.restore();
       c.strokeStyle = '#7c9a4c'; c.lineWidth = 0.16; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.88); c.lineTo(0, -1.12); c.moveTo(-0.24, -1.12); c.lineTo(0.24, -1.12); c.stroke();
     } else if (t === 3) {
-      ell(c, 0, 0, 0.95, 0.95); c.fillStyle = f.color; c.fill();
+      ell(c, 0, 0, 0.95, 0.95); fill();
       c.fillStyle = '#4a3bbf'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 0.14 : 0.34; c.lineTo(Math.cos(a) * q, -0.45 + Math.sin(a) * q); } c.closePath(); c.fill();
     } else {
-      ell(c, 0, 0, 1, 0.78); c.fillStyle = f.color; c.fill(); ell(c, -1, 0, 0.16, 0.2); c.fill(); ell(c, 1, 0, 0.16, 0.2); c.fill();
+      ell(c, 0, 0, 1, 0.78); fill(); ell(c, -1, 0, 0.16, 0.2); c.fill(); ell(c, 1, 0, 0.16, 0.2); c.fill();
     }
-    c.fillStyle = 'rgba(255,255,255,.3)'; ell(c, -0.36, -0.3, 0.2, 0.3, 0.5); c.fill();
-    c.restore();
+    c.fillStyle = '#fffd'; ell(c,-.45,-.39,.105,.21,.7); c.fill();
+    ell(c,-.19,-.56,.06,.06); c.fill();
+    face(c,1,.1);
   }
   iceShell(s) {
     const c = this.c;
-    rr(c, -s, -s, 2 * s, 2 * s, s * 0.36); c.fillStyle = 'rgba(190,228,255,.42)'; c.fill();
+    rr(c, -s, -s, 2 * s, 2 * s, s * 0.36); c.fillStyle = 'rgba(106,198,255,.55)'; c.fill();
     c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.3; c.stroke();
     c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-s * 0.66, -s * 0.18); c.lineTo(-s * 0.18, -s * 0.66); c.stroke();
   }
 
   drawPuzzle(g) {
     const c = this.c, L = g.L;
-    c.fillStyle = '#132a36'; c.fillRect(0, 0, 360, L.pH);
-    rr(c, L.gx - 5, L.gy - 5, L.cell * g.cols + 10, L.cell * g.rows + 10, 12); c.fillStyle = '#0f222c'; c.fill();
+    rr(c, L.gx - 5, L.gy - 5, L.cell * g.cols + 10, L.cell * g.rows + 10, 12); c.fillStyle = '#fff7ea'; c.fill();
     const hint = g.hint && g.idleT >= g.hintDelay() && g.state === 'play' ? g.hint : null;
     const hs = new Set(hint ? hint.g.map(([a, b]) => a + ',' + b) : []);
     for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
@@ -168,12 +235,44 @@ export class Renderer {
       this.drawFruit(p.t, cx, cy, L.cell * 0.36 * k, 0);
       if (p.frozen) { c.save(); c.translate(cx, cy); this.iceShell(L.cell * 0.42); c.restore(); }
     }
-    if (g.lock > 0) { c.fillStyle = `rgba(14,29,39,${Math.min(0.5, g.lock)})`; c.fillRect(0, 0, 360, L.pH); }
+    if (g.lock > 0) { c.fillStyle = `rgba(74,29,58,${Math.min(0.5, g.lock)})`; c.fillRect(0, 0, 360, L.pH); }
+  }
+
+  // タイル・ひさし・ミキサー台は固定。論理座標で一度だけ描く。
+  interior(L) {
+    if (this.wall) return this.wall;
+    const tile = this.wall = document.createElement('canvas');
+    tile.width=720; tile.height=1280;
+    const c=tile.getContext('2d');
+    c.scale(2,2);
+    const box=(x,y,w,h,r,col)=>{
+      rr(c,x,y,w,h,r); c.fillStyle=col; c.fill();
+    };
+    box(0,0,360,640,0,'#fff1dc');
+    for(let i=0;i<16;i++) {
+      box(i*24,200,1,240,0,'#f5dcc5');
+      box(i*24,440,12,200,0,'#ff91ab55');
+    }
+    for(let i=0;i<10;i++){
+      box(0,200+i*24,360,1,0,'#f5dcc5');
+      box(0,440+i*24,360,12,0,'#ff91ab55');
+    }
+    box(0,0,360,201,16,'#dd738e');
+    box(2,2,356,194,15,'#ffadbd');
+    for(let i=0;i<15;i++){
+      box(i*24,191,24,25,12,'#b14a6030');
+      box(i*24,188,24,25,12,i%2?'#fff7ea':'#ff7395');
+    }
+    box(L.jarL,259,L.jarR-L.jarL,175,13,'#ffffff99');
+    box(15,269,6,153,3,'white');
+    box(4,440,352,112,10,'#c5798a');
+    box(6,442,348,107,9,'#fff');
+    box(9,445,342,101,7,'#ffede6');
+    return tile;
   }
 
   drawFactory(g) {
     const c = this.c, L = g.L;
-    c.fillStyle = '#122630'; c.fillRect(0, L.fy, 360, L.fH);
     c.fillStyle = 'rgba(140,205,225,.06)'; c.fillRect(L.jarL, L.beltAy + 9, L.jarR - L.jarL, L.bot - L.beltAy - 9);
     // 刃
     c.fillStyle = 'rgba(255,255,255,.045)'; ell(c, L.bx, L.by, L.bl, L.bl); c.fill();
@@ -181,15 +280,14 @@ export class Renderer {
     c.lineCap = 'round';
     for (let k = 0; k < g.S.arms; k++) {
       const a = g.bladeAng + k * Math.PI / g.S.arms, dx = Math.cos(a) * L.bl, dy = Math.sin(a) * L.bl;
-      c.strokeStyle = 'rgba(223,233,238,.25)'; c.lineWidth = 9; c.beginPath(); c.moveTo(L.bx - dx, L.by - dy); c.lineTo(L.bx + dx, L.by + dy); c.stroke();
+      c.strokeStyle = 'rgba(110,80,98,.8)'; c.lineWidth = 9; c.beginPath(); c.moveTo(L.bx - dx, L.by - dy); c.lineTo(L.bx + dx, L.by + dy); c.stroke();
       c.strokeStyle = '#e6eef2'; c.lineWidth = 4; c.beginPath(); c.moveTo(L.bx - dx, L.by - dy); c.lineTo(L.bx + dx, L.by + dy); c.stroke();
     }
     c.fillStyle = STEEL; ell(c, L.bx, L.by, 6, 6); c.fill(); c.restore();
     this.drawBelt(g, L.A0, L.A1, L.beltAy, 1); this.drawBelt(g, L.B0, L.B1, L.beltBy, -1);
-    c.fillStyle = '#0f2029'; c.fillRect(L.rects[2].x, L.rects[2].y + 8, L.rects[2].w, L.rects[2].h);
     for (const b of g.bodies) this.drawBody(g, b);
     // 瓶のガラス（底は格子＝ゼリーだけが下へ抜ける）
-    c.strokeStyle = 'rgba(200,235,245,.55)'; c.lineWidth = 2;
+    c.strokeStyle = 'rgba(98,168,180,.8)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(L.jarL, L.beltAy + 10); c.lineTo(L.jarL, L.bot); c.moveTo(L.jarR, L.bot); c.lineTo(L.jarR, L.beltBy + 10); c.stroke();
     c.setLineDash([5, 4]); c.beginPath(); c.moveTo(L.jarL, L.bot); c.lineTo(L.jarR, L.bot); c.stroke(); c.setLineDash([]);
     // カッター
@@ -197,19 +295,19 @@ export class Renderer {
       const s = L.slots[i], n = g.slots[i], a = g.slotAnim[i] || 0;
       if (g.pending) { c.strokeStyle = `rgba(126,224,195,${0.5 + 0.4 * Math.sin(this.t * 8)})`; c.lineWidth = 2; rr(c, s.x - 16, s.y - 50, 32, 62, 8); c.stroke(); }
       if (!n) { c.fillStyle = 'rgba(159,180,192,.25)'; ell(c, s.x, s.y - 22, 4, 4); c.fill(); continue; }
-      c.fillStyle = '#31505f'; c.fillRect(s.x - 2, s.y - 44, 4, 18);
+      c.fillStyle = '#bd627a'; c.fillRect(s.x - 2, s.y - 44, 4, 18);
       c.save(); c.translate(s.x, s.y - 22 + a * 8);
       c.beginPath(); c.moveTo(-7, -6); c.lineTo(7, -6); c.lineTo(0, 12); c.closePath(); c.fillStyle = '#e6eef2'; c.fill();
       c.restore();
       c.fillStyle = INK; c.font = `900 9px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('×' + n, s.x, s.y - 26);
     }
     // 工場とお店の仕切り
-    c.fillStyle = '#31505f'; c.fillRect(0, L.fBot - 2, 360, 2);
+    c.fillStyle = '#bd627a'; c.fillRect(0, L.fBot - 2, 360, 2);
   }
   drawBelt(g, x0, x1, y, dir) {
     const c = this.c;
-    rr(c, x0 - 5, y - 1, x1 - x0 + 10, 11, 5.5); c.fillStyle = '#0a161d'; c.fill();
-    c.save(); c.clip(); c.strokeStyle = 'rgba(159,180,192,.38)'; c.lineWidth = 2;
+    rr(c, x0 - 5, y - 1, x1 - x0 + 10, 11, 5.5); c.fillStyle = '#955066'; c.fill();
+    c.save(); c.clip(); c.strokeStyle = 'rgba(255,222,169,.86)'; c.lineWidth = 2;
     const ph = (((g.beltPhase * dir) % 12) + 12) % 12;
     for (let x = x0 - 14 + ph; x < x1 + 14; x += 12) { c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x + 4 * dir, y + 9); c.stroke(); }
     c.restore();
@@ -248,25 +346,42 @@ export class Renderer {
     c.bezierCurveTo(r * 0.55, -r * 1.02, r * 1.05, -r * 0.45, r, r * 0.55);
     c.quadraticCurveTo(r * 0.9, r, 0, r); c.quadraticCurveTo(-r * 0.9, r, -r, r * 0.55);
     c.closePath();
-    c.fillStyle = ice ? 'rgba(214,240,255,.62)' : col; c.fill();
-    c.strokeStyle = ice ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.35)'; c.lineWidth = 1.1; c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, -r * 0.38, -r * 0.45, r * 0.22, r * 0.14, -0.5); c.fill();
+    c.fillStyle = ice ? '#98dfff' : col; c.fill();
+    const light = c.createLinearGradient(0,-r,0,r);
+    light.addColorStop(0,'#fff9'); light.addColorStop(.43,'#fff0');
+    light.addColorStop(.82,'#99105638'); light.addColorStop(1,'#fff9');
+    c.fillStyle=light; c.fill();
+    c.strokeStyle = ice ? 'rgba(255,255,255,.8)' : '#92235177'; c.lineWidth = 1.1; c.stroke();
+    const shift = this.reduce ? 0 : .09*Math.sin(this.t*5+x*.1)+sq*.3;
+    c.fillStyle = '#fffe'; ell(c,r*(-.44+shift),-.49*r,.22*r,.1*r,-.68); c.fill();
+    ell(c,r*(-.12+shift),-.7*r,.06*r,.05*r); c.fill();
+    c.strokeStyle='#fffa'; c.lineWidth=r*.045;
+    c.beginPath(); c.moveTo(.84*r,.22*r); c.quadraticCurveTo(.95*r,.72*r,.42*r,.78*r); c.stroke();
+    if (r>=7 && !ice) face(c,r,.12);
     c.restore();
   }
 
   drawShop(g) {
     const c = this.c, L = g.L;
-    c.fillStyle = '#10212b'; c.fillRect(0, L.sy, 360, L.sH);
     // ゼリー受け
-    rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = 'rgba(140,205,225,.08)'; c.fill();
-    const fill = g.jelly.reduce((s, j) => s + (j.ice ? 0 : j.vol), 0) / g.S.cap;
+    rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.fillStyle = "#fff5ed"; c.fill();
+    const fill = tankFlavorVol(g) / g.S.cap;
     c.fillStyle = fill > 0.9 ? BERRY : fill > 0.7 ? COIN : 'rgba(159,180,192,.6)'; c.fillRect(L.tx1 - 4, L.ty1 - (L.ty1 - L.ty0) * Math.min(1, fill), 3, (L.ty1 - L.ty0) * Math.min(1, fill));
-    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, 0, 0);
-    c.strokeStyle = 'rgba(200,235,245,.5)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
+    for (const j of g.jelly) this.jellyBlob(j.x, j.y, j.r, rgb(FRUITS[j.t].jelly, 0.92), j.ice, j.wob, this.reduce ? 0 : clamp(j.vy/1400,0,.24), Math.PI/2);
+    c.strokeStyle = 'rgba(240,164,153,.75)'; c.lineWidth = 2; rr(c, L.tx0, L.ty0, L.tx1 - L.tx0, L.ty1 - L.ty0, 6); c.stroke();
+    if (g.state === 'play' && fill > .9) {
+      c.save();
+      c.strokeStyle='#df163b'; c.lineWidth=this.reduce ? 3 : 3+Math.cos(this.t*Math.PI*2.5);
+      rr(c,L.tx0,L.ty0,L.tx1-L.tx0,L.ty1-L.ty0,8); c.stroke();
+      rr(c,218,L.ty0+4,128,26,13); c.fillStyle='#cb1239'; c.fill();
+      c.font='900 13px '+FONT; c.textBaseline='middle'; c.textAlign='center';
+      c.fillStyle='#fff'; c.fillText(fill>=1?'受け皿がいっぱい！':'もうすぐいっぱい！',282,L.ty0+17);
+      c.restore();
+    }
     // 席・吸い込み口・客
     for (let i = 0; i < g.cust.length; i++) {
       const x = L.seatX(i), cu = g.cust[i];
-      c.fillStyle = '#31505f'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
+      c.fillStyle = '#bd627a'; rr(c, x - 9, L.ty1 - 4, 18, 8, 3); c.fill();
       if (cu) this.drawCust(g, cu, i, x);
     }
     this.drawQueue(g);
@@ -278,13 +393,13 @@ export class Renderer {
     const c = this.c, L = g.L, T = L.tray, cap = g.queueCap(), n = g.queue.length, lv = g.queueLevel();
     const pul = this.reduce ? 1 : 0.5 + 0.5 * Math.sin(this.t * (lv >= 3 ? 16 : 9));
     const edge = lv >= 2 ? `rgba(255,92,122,${0.55 + 0.45 * pul})` : lv === 1 ? 'rgba(255,207,63,.85)' : 'rgba(200,235,245,.35)';
-    rr(c, T.x0 - 3, T.y0 - 3, T.x1 - T.x0 + 6, T.y1 - T.y0 + 6, 8); c.fillStyle = lv >= 2 ? 'rgba(60,16,28,.92)' : 'rgba(14,29,39,.92)'; c.fill();
+    rr(c, T.x0 - 3, T.y0 - 3, T.x1 - T.x0 + 6, T.y1 - T.y0 + 6, 8); c.fillStyle = lv >= 2 ? '#52172c' : '#582d49'; c.fill();
     c.strokeStyle = edge; c.lineWidth = lv >= 2 ? 2.5 : 1.5; c.stroke();
     // 見出し: 「行列 n/cap」と、段階に合わせた記号（!／⚠）と残りの人数
     c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = `700 10px ${FONT}`;
     const hy = T.y0 + T.head / 2 - 1;
     if (lv >= 1) this.warnIcon(T.x0 + 6, hy, lv >= 2 ? BERRY : COIN, 6);
-    c.textAlign = 'left'; c.font = `700 10px ${FONT}`; c.fillStyle = lv >= 2 ? BERRY : lv === 1 ? COIN : CREAM;
+    c.textAlign = 'left'; c.font = `700 10px ${FONT}`; c.fillStyle = lv >= 2 ? '#ffafc2' : lv === 1 ? COIN : CREAM;
     c.fillText(`行列 ${n}/${cap}`, T.x0 + (lv >= 1 ? 15 : 2), hy);
     c.textAlign = 'right'; c.font = `700 9px ${FONT}`;
     c.fillText(lv >= 2 ? `あと${cap - n}人` : '↓先頭', T.x1 - 1, hy);
@@ -335,13 +450,14 @@ export class Renderer {
   // まねきねこ（仮）。タップで手をふる。来客ブースト中は小さなゲージ
   drawNeko(g) {
     const c = this.c, n = g.L.neko, nk = g.neko, x = n.x, y = n.y;
+    c.fillStyle='#cc727c'; ell(c,x,y,15,21); c.fill();
     c.fillStyle = '#fff3d9'; ell(c, x, y + 6, 11, 10); c.fill(); ell(c, x, y - 7, 10, 9); c.fill();
     c.beginPath(); c.moveTo(x - 9, y - 11); c.lineTo(x - 6, y - 19); c.lineTo(x - 2, y - 14); c.moveTo(x + 9, y - 11); c.lineTo(x + 6, y - 19); c.lineTo(x + 2, y - 14); c.fill();
     c.fillStyle = INK; ell(c, x - 4, y - 7, 1.4, 1.4); c.fill(); ell(c, x + 4, y - 7, 1.4, 1.4); c.fill();
     c.fillStyle = BERRY; ell(c, x, y + 3, 3, 3); c.fill();
     const a = -0.4 - Math.sin(nk.wave * Math.PI) * 0.9; // 上げた手
     c.save(); c.translate(x - 9, y - 1); c.rotate(a); c.fillStyle = '#fff3d9'; rr(c, -3, -11, 6, 12, 3); c.fill(); c.restore();
-    if (nk.boost > 0.005) { c.fillStyle = 'rgba(14,29,39,.7)'; rr(c, x - 12, y + 17, 24, 3, 1.5); c.fill(); c.fillStyle = COIN; rr(c, x - 12, y + 17, 24 * nk.boost / CFG.neko.max, 3, 1.5); c.fill(); }
+    if (nk.boost > 0.005) { c.fillStyle = 'rgba(74,29,58,.7)'; rr(c, x - 12, y + 17, 24, 3, 1.5); c.fill(); c.fillStyle = COIN; rr(c, x - 12, y + 17, 24 * nk.boost / CFG.neko.max, 3, 1.5); c.fill(); }
   }
   drawCust(g, cu, i, x) {
     const c = this.c, L = g.L, P = CFG.cup;
@@ -350,15 +466,19 @@ export class Renderer {
     if (cu.st === 'in') { dy = (1 - cu.t / C.inT) * 30; al = cu.t / C.inT; }
     else if (cu.st === 'leave') { dy = cu.t / C.leaveT * 30; al = 1 - cu.t / C.leaveT; }
     c.save(); c.globalAlpha = clamp(al, 0, 1);
+    const nozzleX = x;
+    if (g.seats === 5) x -= i === 4 ? 6 : i*3;
     const by = L.cy + 18 + dy;
     // ゼリーカップを選んでいるとき、渡せる客を光らせる
     if (g.stockSel >= 0 && g.stocks[g.stockSel] && cu.st === 'wait' && cu.want.includes(g.stocks[g.stockSel].t)) {
       c.strokeStyle = `rgba(126,224,195,${0.5 + 0.4 * Math.sin(this.t * 8)})`; c.lineWidth = 2.5; rr(c, x - 24, by - 12, 58, 78, 12); c.stroke();
     }
+    // 5席時は右端のカップを左に置き、猫のタップ範囲を空ける。
+    const side = x+32 > L.neko.hit.x0 ? -1 : 1;
     // ストロー
     const sucking = cu.st === 'wait' && cu.cup.cur;
-    c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(255,243,217,.75)'; c.lineWidth = cu.boost > 0 ? 4 : 3;
-    c.beginPath(); c.moveTo(x + 26, by + 22); c.lineTo(x + 26, L.ty1 + 2); c.lineTo(x, L.ty1 + 2); c.stroke();
+    c.strokeStyle = cu.boost > 0 ? MINT : 'rgba(186,89,121,.8)'; c.lineWidth = cu.boost > 0 ? 4 : 3;
+    c.beginPath(); c.moveTo(x + 26*side, by + 22); c.lineTo(x + 26*side, L.ty1 + 2); c.lineTo(nozzleX, L.ty1 + 2); c.stroke();
     // 吸われているゼリー
     if (sucking) {
       const j = cu.cup.cur, n = L.nozzle(i), k = clamp(1 - j.vol / Math.max(0.01, j.vol + 0.2), 0, 1);
@@ -369,25 +489,30 @@ export class Renderer {
     const look = cu.look, skin = SKIN[look % 4], hair = HAIR[(look >> 3) % 5];
     const wf = FRUITS[cu.want[0]];
     c.fillStyle = cu.sad ? '#6d7f8a' : wf.color; rr(c, x - 17, by + 18, 34, 36, 10); c.fill();
+    c.fillStyle = CREAM; rr(c,x-16,by+23,32,20,9); c.fill();
     // Tシャツの柄（欲しい味）
     this.drawFruit(cu.want[0], x - (cu.want.length > 1 ? 7 : 0), by + 33, 7, 0);
     if (cu.want.length > 1) this.drawFruit(cu.want[1], x + 8, by + 33, 7, 0);
     c.fillStyle = skin; ell(c, x, by + 6, 13, 13); c.fill();
     c.fillStyle = hair; c.beginPath(); c.arc(x, by + 2, 13, Math.PI * 1.05, Math.PI * 1.95); c.fill();
     c.fillStyle = INK; const happy = cu.st === 'serve';
-    if (happy) { c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.arc(x - 5, by + 7, 2, Math.PI, 0); c.arc(x + 5, by + 7, 2, Math.PI, 0); c.stroke(); }
+    if (happy) { c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.arc(x - 5, by + 7, 2, Math.PI, 0); c.moveTo(x+3,by+7); c.arc(x + 5, by + 7, 2, Math.PI, 0); c.stroke(); }
     else { ell(c, x - 5, by + 7, 1.6, 1.6); c.fill(); ell(c, x + 5, by + 7, 1.6, 1.6); c.fill(); }
+    c.fillStyle='#f18887';
+    for (const dx of [-8,8]) { ell(c,x+dx,by+10,2.4,1.4); c.fill(); }
+    c.strokeStyle=INK; c.lineWidth=1.4; c.beginPath();
+    c.arc(x,by+9,2.4,.2,2.94); c.stroke();
     // コップ（欲しい味の色で満ちていく。氷は上に白っぽく）
-    const cw = 16, ch = 22, cx = x + 24, cy = by + 44;
-    c.fillStyle = 'rgba(200,235,245,.15)'; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.fill();
+    const cw = 16, ch = 22, cx = x + 24*side, cy = by + 44;
+    c.fillStyle = 'rgba(255,255,255,.85)'; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.fill();
     let acc = 0;
     for (let t = 0; t < 5; t++) { const v = cu.cup.mix[t]; if (v <= 0) continue; const h = v / P.size * ch; c.fillStyle = rgb(FRUITS[t].jelly); c.fillRect(cx - cw / 2 + 1, cy - acc - h, cw - 2, h); acc += h; }
     if (cu.cup.ice > 0) { const h = cu.cup.ice / P.size * ch; c.fillStyle = 'rgba(220,244,255,.85)'; c.fillRect(cx - cw / 2 + 1, cy - acc - h, cw - 2, h); acc += h; }
-    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.2; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.stroke();
+    c.strokeStyle = 'rgba(161,73,110,.9)'; c.lineWidth = 1.2; rr(c, cx - cw / 2, cy - ch, cw, ch, 3); c.stroke();
     // 待ち時間
     if (cu.st === 'wait') {
       const k = clamp(cu.p / cu.mp, 0, 1);
-      c.fillStyle = 'rgba(14,29,39,.7)'; rr(c, x - 18, by + 57, 36, 5, 2.5); c.fill();
+      c.fillStyle = 'rgba(74,29,58,.7)'; rr(c, x - 18, by + 57, 36, 5, 2.5); c.fill();
       c.fillStyle = k > 0.5 ? MINT : k > 0.25 ? COIN : BERRY; rr(c, x - 18, by + 57, 36 * k, 5, 2.5); c.fill();
     }
     c.restore();
@@ -406,31 +531,42 @@ export class Renderer {
     for (const p of this.fx) {
       const a = clamp(p.life / p.max, 0, 1);
       c.globalAlpha = a;
-      if (p.type === 'drop') { c.fillStyle = p.col; ell(c, p.x, p.y, p.s, p.s); c.fill(); }
+      if (p.type === 'coin') {
+        c.save(); c.translate(p.x+p.dx*(1-a),p.y-p.height*4*a*(1-a));
+        c.scale(.32+.68*Math.abs(Math.cos(a*9)),1);
+        ell(c,0,0,6,7); c.fillStyle=COIN; c.fill();
+        c.strokeStyle='#b46317'; c.lineWidth=1.4; c.stroke();
+        c.fillStyle=CREAM; c.fillRect(-1,-4,2,7); c.restore();
+      }
+      else if (p.type === 'drop') { c.fillStyle = p.col; ell(c, p.x, p.y, p.s, p.s); c.fill(); }
       else if (p.type === 'shard') { c.fillStyle = p.col; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.beginPath(); c.moveTo(0, -p.s * 1.6); c.lineTo(p.s, 0); c.lineTo(0, p.s * 1.6); c.lineTo(-p.s, 0); c.closePath(); c.fill(); c.restore(); }
       else if (p.type === 'spark') { c.strokeStyle = p.col; c.lineWidth = 1.2; const s = p.s * 1.8 * a; c.beginPath(); c.moveTo(p.x - s, p.y); c.lineTo(p.x + s, p.y); c.moveTo(p.x, p.y - s); c.lineTo(p.x, p.y + s); c.stroke(); }
       else if (p.type === 'ring') { c.globalAlpha = a * 0.8; c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, p.s * (1 - a) + 4, 0, 6.283); c.stroke(); }
       else if (p.type === 'hit') {
         const R = p.s * (0.75 + 0.55 * (1 - a)); c.globalAlpha = Math.min(1, a * 1.7); c.save(); c.translate(p.x, p.y); c.rotate(p.a || 0);
         c.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? R * 0.42 : R, an = i * Math.PI / 4; c.lineTo(Math.cos(an) * q, Math.sin(an) * q); } c.closePath();
-        c.strokeStyle = 'rgba(14,29,39,.85)'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.fillStyle = p.col; ell(c, 0, 0, R * 0.3, R * 0.3); c.fill(); c.restore();
+        c.strokeStyle = 'rgba(74,29,58,.85)'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.fillStyle = p.col; ell(c, 0, 0, R * 0.3, R * 0.3); c.fill(); c.restore();
       } else if (p.type === 'trail') { c.globalAlpha = a * 0.7; c.strokeStyle = '#dff3ff'; c.lineWidth = 4 * a + 0.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x2, p.y2); c.stroke(); }
     }
     c.globalAlpha = 1; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const t of this.texts) {
-      c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(14,29,39,.9)';
-      c.strokeText(t.s, t.x, t.y); c.fillStyle = t.col; c.fillText(t.s, t.x, t.y);
+      c.globalAlpha = clamp(t.life * 2, 0, 1); c.font = `900 ${t.size}px ${FONT}`; c.lineWidth = 4; c.strokeStyle = 'rgba(74,29,58,.9)';
+      const w = Math.min(344,c.measureText(t.s).width);
+      const x = clamp(t.x,6+w/2,354-w/2);
+      const hop = this.reduce ? 0 : 10*Math.sin(Math.PI*clamp((1.1-t.life)*3,0,1));
+      const y = Math.max(t.size,t.y-hop);
+      c.strokeText(t.s,x,y,344); c.fillStyle=t.col; c.fillText(t.s,x,y,344);
     }
     if (g.tip) { // チュートリアルの吹き出し（仮）
       const tp = g.tip, ls = tp.s.split('\n'); c.font = `900 13px ${FONT}`;
       let w = 0; for (const l of ls) w = Math.max(w, c.measureText(l).width); w += 26;
       const h = ls.length * 18 + 10, x = clamp(180 - w / 2, 4, 356 - w), y = tp.y - h / 2 + (this.reduce ? 0 : Math.sin(this.t * 4) * 2);
-      c.globalAlpha = clamp(tp.t * 5, 0, 1); rr(c, x, y, w, h, 14); c.fillStyle = CREAM; c.fill(); c.strokeStyle = 'rgba(14,29,39,.9)'; c.lineWidth = 2; c.stroke();
+      c.globalAlpha = clamp(tp.t * 5, 0, 1); rr(c, x, y, w, h, 14); c.fillStyle = CREAM; c.fill(); c.strokeStyle = 'rgba(74,29,58,.9)'; c.lineWidth = 2; c.stroke();
       c.fillStyle = '#23323b'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 14 + i * 18));
       c.globalAlpha = 1;
     }
     if (this.banner) {
-      const b = this.banner; c.globalAlpha = clamp(b.t, 0, 1); c.font = `400 26px ${DFONT}`; c.lineWidth = 7; c.strokeStyle = 'rgba(14,29,39,.92)';
+      const b = this.banner; c.globalAlpha = clamp(b.t, 0, 1); c.font = `400 26px ${DFONT}`; c.lineWidth = 7; c.strokeStyle = 'rgba(74,29,58,.92)';
       c.strokeText(b.s, 180, g.L.fy + g.L.fH * 0.34); c.fillStyle = b.col || CREAM; c.fillText(b.s, 180, g.L.fy + g.L.fH * 0.34);
     }
     c.globalAlpha = 1;
@@ -440,3 +576,14 @@ export class Renderer {
 
 function ell(c, x, y, rx, ry, rot) { c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, 6.2832); }
 function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function face(c,r,y) {
+  c.save(); c.scale(r,r); c.translate(0,y);
+  for(const side of [-1,1]) {
+    c.fillStyle='#ff88a8'; ell(c,side*.5,.14,.13,.074); c.fill();
+    c.fillStyle='#341631'; ell(c,side*.34,0,.105,.139); c.fill();
+    c.fillStyle='white'; ell(c,side*.34-.025,-.052,.034,.036); c.fill();
+  }
+  c.lineCap='round'; c.lineWidth=.061; c.strokeStyle='#341631';
+  c.beginPath(); c.arc(0,.045,.134,.34,2.8); c.stroke(); c.restore();
+}

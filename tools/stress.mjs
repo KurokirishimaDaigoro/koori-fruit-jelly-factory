@@ -28,7 +28,7 @@ function giveParts(g, rng) {
     const n = MODE === 'max' ? (p.max || 3) : rng.int((p.max || 3) + 1);
     for (let k = 0; k < n; k++) {
       if (p.cut) { const i = g.slots.findIndex(s => s == null); g.own[p.id] = (g.own[p.id] || 0) + 1; if (i >= 0) g.slots[i] = p.cut; else g.slots[rng.int(g.slots.length)] = p.cut; }
-      else { g.own[p.id] = (g.own[p.id] || 0) + 1; g.applyPart(p); }
+      else g.applyPart(p); // applyPart が own を数える（ここで足すと二重になる）
     }
     if (n) got.push(p.id + (n > 1 ? '×' + n : ''));
   }
@@ -46,6 +46,7 @@ for (let s = 1; s <= SEEDS; s++) {
   const fail = (what, extra) => { problems.push({ seed, day: g.day, t: +g.time.toFixed(2), what, ...extra, parts }); };
   try {
     while (g.day < FROM + DAYS) {
+      const prevSales = g.stats.sales; // 入力の前に取る（ゼリーカップを渡すと、その場で売れる）
       if (g.state === 'play') {
         // 上手な人くらいの手: 見本の手、客タップ、手動カット、ホールドとゼリーカップもときどき
         if ((tapT -= STEP) <= 0) { tapT = rng.range(0.35, 0.7); const b = PZ.bestGroup(g); if (b) g.tapCell(b.x, b.y); }
@@ -60,9 +61,8 @@ for (let s = 1; s <= SEEDS; s++) {
           else if (r < 0.75 && g.coins >= g.gachaCost) { const p = g.buyGacha(); if (p) { g.takePart(p); if (g.pending) { if (rng.next() < 0.5) g.placePending(rng.int(g.slots.length)); else g.sellPending(); } } }
         }
       }
-      const prevSales = g.stats.sales;
       g.step(STEP); steps++;
-      if (g.stats.sales > prevSales) { lastSale = g.time; sales++; }
+      if (g.stats.sales > prevSales) { lastSale = g.time; sales += g.stats.sales - prevSales; }
       if (g.state === 'play') {
         const d = base + made(g) - inv(g) - out(g);
         // 吸い込み途中で止まった 0.001 未満の残りは捨てる作り（releaseCur）なので、その誤差は許す

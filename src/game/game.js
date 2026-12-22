@@ -13,7 +13,7 @@ export const STEP = 1 / 60;
 
 export function quotaFor(day, ease = 0) {
   const q = CFG.quota, d = day;
-  return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2)) * CFG.wave[d % 3] * (1 - ease)));
+  return Math.max(CFG.quotaMin, Math.round((q.a + q.b * (d - 1) + q.c * (d - 1) * (d - 2) + (q.d || 0) * (d - 1) * (d - 2) * (d - 3) / 6) * CFG.wave[d % 3] * (1 - ease)));
 }
 
 const newStats = () => ({ nekoTaps: 0, holds: 0, stockFills: 0, stockGives: 0, matches: 0, playerCuts: 0, boosts: 0, sales: 0, left: 0, soldVol: 0, lostVol: 0, jellyMade: [0, 0, 0, 0, 0], iceMade: 0, iceMelt: 0, fullT: 0, spillVol: 0, spillSec: 0, aromaT: 0, idleT: 0, metAt: null, arrivals: 0, queueSum: 0, queueMax: 0 }); // queueSum: 行列の長さ×秒（平均を出す用） // metAt: ノルマを達成したときの残り秒（手応えの計測用）

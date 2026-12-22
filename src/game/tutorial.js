@@ -44,7 +44,7 @@ export function stepTutorial(g, dt) {
       else if (tankFlavorVol(g) > 0 && g.cust.some(cu => cu && cu.st === 'wait')) show(g, TIPS.cust, L.fBot - 26, 0.3);
     }
   } else if (g.tips) {
-    if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fBot - 26, 4);
+    if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
     else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4);
   }
 }

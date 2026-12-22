@@ -41,7 +41,7 @@ export class Game {
       own: {},
       slots: F.startCutters.slice(), slotAnim: F.startCutters.map(() => 0), nA: F.slotsA, nB: F.slotsB,
       gachaCost: CFG.gacha.cost,
-      seats: C.seats, cust: new Array(C.seats).fill(null), queue: [], arriveT: CFG.queue.first, queueWarned: false, overflowed: false,
+      seats: C.seats, cust: new Array(C.seats).fill(null), queue: [], arriveT: CFG.queue.first, queueWarned: false, queueLv: 0, sirenT: 0, overflowed: false,
       pending: null, afterPlace: null, choices: null, cleared: false,
       hold: [], holdArm: -1, stocks: [], stockSel: -1,
       bladeAng: 0, beltPhase: 0, bladeHit: 0, stop: 0, lock: 0,
@@ -152,6 +152,7 @@ export class Game {
 
   // ---------- 1日の流れ ----------
   queueCap() { return TK.queueCap(this); }
+  queueLevel() { return TK.queueLevel(this); }
   overflowDay() { // 行列があふれた: その日はそこで閉店（未達と同じ扱い。もう一度できる）
     if (this.state !== 'play') return;
     this.overflowed = true; this.endDay();
@@ -192,7 +193,7 @@ export class Game {
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
-    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.overflowed = false;
+    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.sirenT = 0; this.overflowed = false;
     this.state = 'play';
     this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0, note: this.dayNote() });
     TU.onDayStart(this);

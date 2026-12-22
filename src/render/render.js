@@ -73,7 +73,7 @@ export class Renderer {
         case 'dayStart': this.banner = { s: 'DAY ' + e.day + (e.retry ? ' もう一度！' : e.fest ? ' おまつり！' : ' 開店！'), t: 1.8, col: e.fest ? COIN : CREAM };
           if (e.note) this.texts.push({ x: 180, y: g.L.fy + g.L.fH * 0.5, s: e.note, col: e.fest ? COIN : STEEL, size: 13, life: 2.6 }); break; // 仮: 開店のひとこと
         case 'dayEnd': this.banner = e.overflow ? { s: 'あふれた…', t: 0.9, col: BERRY } : { s: e.cleared ? 'そこまで！' : 'そこまで…', t: 0.9, col: e.cleared ? COIN : STEEL }; this.kick(2.6); break;
-        case 'queueWarn': this.text(180, g.L.cy + 30, 'あふれそう！', BERRY, 13); break; // 仮
+        case 'queueWarn': if (e.level >= 2) this.kick(1.2); break; // 仮: 段階が上がった瞬間に小さくゆらす（文字は drawQueueAlarm）
         case 'place': this.burst(e.x, e.y - 20, MINT, 8, 90, 'spark'); break;
         case 'neko': { const n = g.L.neko; if (e.combo >= CFG.neko.minCombo) this.text(n.x - 6 + (Math.random() * 12 - 6), n.y - 34, '♪', e.combo >= 8 ? '#ff9fb3' : COIN, 12); break; }
         case 'melt': this.burst(e.x, e.y, '#e4f5ff', 4, 50, 'spark'); break;
@@ -116,6 +116,7 @@ export class Renderer {
     this.drawFactory(g); this.drawPuzzle(g); this.drawShop(g);
     this.drawLast10(g);
     this.drawFx(g);
+    this.drawQueueAlarm(g);
     c.restore();
   }
 
@@ -271,22 +272,65 @@ export class Renderer {
     this.drawQueue(g);
     this.drawNeko(g);
   }
-  // 行列のレーン（仮）。マスの数＝容量、玉の色＝並んでいる客の欲しい味。空きが少ないと赤く点滅
+  // 行列の受け皿（仮）。工場の右下に、マスつきの折り返しレーン（g.L.tray / g.L.qSlot）。
+  // 空きマスも全部見せる。客は欲しい味のTシャツ色の丸＋フルーツの絵（色だけに頼らない）。行列が進むと前のマスへすべる
   drawQueue(g) {
-    const c = this.c, Ln = g.L.lane, cap = g.queueCap(), n = g.queue.length, free = cap - n;
-    const warn = free <= CFG.queue.warn, a = warn ? 0.55 + 0.45 * Math.sin(this.t * (free <= 1 ? 14 : 8)) : 1;
-    const y = Ln.y, h = Ln.h;
-    rr(c, Ln.x0, y - h / 2, Ln.x1 - Ln.x0, h, h / 2); c.fillStyle = 'rgba(14,29,39,.85)'; c.fill();
-    c.strokeStyle = warn ? `rgba(240,98,120,${a})` : 'rgba(200,235,245,.35)'; c.lineWidth = warn ? 2 : 1; c.stroke();
-    c.font = `700 8px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = warn ? BERRY : CREAM;
-    c.fillText(`行列${n}/${cap}`, Ln.x0 + 5, y + 0.5);
-    const sp = Math.min(16, (Ln.x1 - Ln.sx0 - 6) / cap);
-    for (let k = 0; k < cap; k++) {
-      const x = Ln.sx0 + sp * (k + 0.5), cu = g.queue[k];
-      if (!cu) { c.strokeStyle = 'rgba(200,235,245,.25)'; c.lineWidth = 1; ell(c, x, y, 3, 3); c.stroke(); continue; }
-      c.fillStyle = FRUITS[cu.want[0]].color; ell(c, x, y, 3.8, 3.8); c.fill();
-      if (cu.want.length > 1) { c.fillStyle = FRUITS[cu.want[1]].color; ell(c, x + 2.2, y - 2, 1.9, 1.9); c.fill(); }
+    const c = this.c, L = g.L, T = L.tray, cap = g.queueCap(), n = g.queue.length, lv = g.queueLevel();
+    const pul = this.reduce ? 1 : 0.5 + 0.5 * Math.sin(this.t * (lv >= 3 ? 16 : 9));
+    const edge = lv >= 2 ? `rgba(255,92,122,${0.55 + 0.45 * pul})` : lv === 1 ? 'rgba(255,207,63,.85)' : 'rgba(200,235,245,.35)';
+    rr(c, T.x0 - 3, T.y0 - 3, T.x1 - T.x0 + 6, T.y1 - T.y0 + 6, 8); c.fillStyle = lv >= 2 ? 'rgba(60,16,28,.92)' : 'rgba(14,29,39,.92)'; c.fill();
+    c.strokeStyle = edge; c.lineWidth = lv >= 2 ? 2.5 : 1.5; c.stroke();
+    // 見出し: 「行列 n/cap」と、段階に合わせた記号（!／⚠）と残りの人数
+    c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = `700 10px ${FONT}`;
+    const hy = T.y0 + T.head / 2 - 1;
+    if (lv >= 1) this.warnIcon(T.x0 + 6, hy, lv >= 2 ? BERRY : COIN, 6);
+    c.textAlign = 'left'; c.font = `700 10px ${FONT}`; c.fillStyle = lv >= 2 ? BERRY : lv === 1 ? COIN : CREAM;
+    c.fillText(`行列 ${n}/${cap}`, T.x0 + (lv >= 1 ? 15 : 2), hy);
+    c.textAlign = 'right'; c.font = `700 9px ${FONT}`;
+    c.fillText(lv >= 2 ? `あと${cap - n}人` : '↓先頭', T.x1 - 1, hy);
+    // レーン（へび型の溝）
+    const s0 = L.qSlot(0, cap), rows = s0.rows, per = CFG.queue.perRow;
+    c.strokeStyle = 'rgba(200,235,245,.10)'; c.lineWidth = s0.s * 0.78; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+    for (let k = 0; k < rows * per; k++) { const p = L.qSlot(k, cap); k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }
+    c.stroke(); c.lineCap = 'butt';
+    // マス
+    const rad = Math.min(8, s0.s * 0.36);
+    for (let k = 0; k < cap; k++) { const p = L.qSlot(k, cap); c.strokeStyle = k >= cap - 2 ? 'rgba(255,92,122,.35)' : 'rgba(200,235,245,.25)'; c.lineWidth = 1; ell(c, p.x, p.y, rad, rad); c.stroke(); }
+    // 客（すべって前へ）
+    this.qpos ||= new WeakMap();
+    for (let k = 0; k < n; k++) {
+      const cu = g.queue[k], p = L.qSlot(k, cap);
+      let q = this.qpos.get(cu); if (!q) { q = { x: p.x, y: p.y - 6, a: 0 }; this.qpos.set(cu, q); }
+      const kk = this.reduce ? 1 : 0.25; q.x += (p.x - q.x) * kk; q.y += (p.y - q.y) * kk; q.a = Math.min(1, q.a + 0.15);
+      c.globalAlpha = q.a;
+      c.fillStyle = FRUITS[cu.want[0]].color; ell(c, q.x, q.y, rad, rad); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; c.stroke();
+      this.drawFruit(cu.want[0], q.x - (cu.want.length > 1 ? rad * 0.3 : 0), q.y, rad * 0.55, 0);
+      if (cu.want.length > 1) this.drawFruit(cu.want[1], q.x + rad * 0.45, q.y - rad * 0.35, rad * 0.38, 0);
+      c.globalAlpha = 1;
     }
+  }
+  // 三角に「!」の警告記号
+  warnIcon(x, y, col, r) {
+    const c = this.c; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 1.05, y + r * 0.8); c.lineTo(x - r * 1.05, y + r * 0.8); c.closePath(); c.fill();
+    c.fillStyle = INK; c.font = `900 ${Math.round(r * 1.3)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x, y + r * 0.15);
+  }
+  // 行列の警告（画面全体）: 段階2で画面のふちが赤く脈打つ、段階3で強く・速く、全体にも赤み。帯に記号と文言（色だけに頼らない）
+  drawQueueAlarm(g) {
+    const lv = g.state === 'play' ? g.queueLevel() : 0; if (lv < 2) return;
+    const c = this.c, pul = this.reduce ? 0.7 : 0.5 + 0.5 * Math.sin(this.t * (lv >= 3 ? 14 : 7));
+    const w = lv >= 3 ? 36 : 20, a = (lv >= 3 ? 0.8 : 0.5) * (0.5 + 0.5 * pul);
+    for (const [x0, y0, x1, y1, X, Y, ww, hh] of [[0, 0, 0, w, 0, 0, 360, w], [0, 640, 0, 640 - w, 0, 640 - w, 360, w], [0, 0, w, 0, 0, 0, w, 640], [360, 0, 360 - w, 0, 360 - w, 0, w, 640]]) {
+      const gr = c.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(255,40,70,${a})`); gr.addColorStop(1, 'rgba(255,40,70,0)');
+      c.fillStyle = gr; c.fillRect(X, Y, ww, hh);
+    }
+    if (lv >= 3) { c.fillStyle = `rgba(255,40,70,${0.08 + 0.08 * pul})`; c.fillRect(0, 0, 360, 640); }
+    // 帯（工場の上のはし）
+    const T = g.L.tray, by = g.L.fy + 6, txt = lv >= 3 ? `あふれる！ あと${g.queueCap() - g.queue.length}人` : '行列があふれそう！';
+    c.font = `700 12px ${FONT}`; const tw = c.measureText(txt).width + 30;
+    rr(c, 180 - tw / 2, by, tw, 20, 10); c.fillStyle = `rgba(120,10,30,${0.75 + 0.2 * pul})`; c.fill();
+    this.warnIcon(180 - tw / 2 + 13, by + 10, CREAM, 6);
+    c.fillStyle = CREAM; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, 180 - tw / 2 + 23, by + 10.5);
   }
   // まねきねこ（仮）。タップで手をふる。来客ブースト中は小さなゲージ
   drawNeko(g) {

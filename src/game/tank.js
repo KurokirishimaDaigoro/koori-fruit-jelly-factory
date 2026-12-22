@@ -131,6 +131,8 @@ function returnJelly(g, t, ice, vol, x, y) {
 
 // ---- 行列 ----
 export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0);
+// 警告の段階 0〜3（埋まった割合が CFG.queue.warn の何番目まで来たか）
+export function queueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
 // いまの来客間隔（平均、秒）。DAY ごとに短く、1日のうちでも閉店に向けて短く。ベル・おまつり・もう一度のおまけを掛ける
 export function arriveGap(g) {
   const Q = CFG.queue;
@@ -143,7 +145,6 @@ function arrive(g) { // 1人来る。席が空いていて行列が空なら、�
   if (g.queue.length >= queueCap(g)) { g.emit('overflow', { n: g.queue.length }); g.overflowDay(); return; }
   g.queue.push(cu);
   g.emit('queueIn', { n: g.queue.length, cap: queueCap(g), t: cu.want[0] });
-  if (queueCap(g) - g.queue.length <= CFG.queue.warn && !g.queueWarned) { g.queueWarned = true; g.emit('queueWarn', { n: g.queue.length, cap: queueCap(g) }); }
 }
 function seatFromQueue(g) { // 空いた席へ、行列の先頭から順に
   for (let i = 0; i < g.cust.length && g.queue.length; i++) {
@@ -160,7 +161,12 @@ export function stepQueue(g, dt) {
     if (g.arriveT <= 0) { g.arriveT = arriveGap(g) * g.rng.range(CFG.queue.jitter[0], CFG.queue.jitter[1]); arrive(g); if (g.state !== 'play') return; }
   }
   seatFromQueue(g);
-  if (queueCap(g) - g.queue.length > CFG.queue.warn) g.queueWarned = false;
+  // 警告: 段階が上がったときに queueWarn。段階2以上はサイレンを一定間隔で鳴らす（音は src/audio が siren で鳴らす）
+  const lv = queueLevel(g);
+  if (lv > g.queueLv) g.emit('queueWarn', { level: lv, n: g.queue.length, cap: queueCap(g) });
+  g.queueLv = lv; g.queueWarned = lv >= 2;
+  const sg = CFG.queue.sirenGap[lv] || 0;
+  if (sg > 0) { g.sirenT -= dt; if (g.sirenT <= 0) { g.sirenT = sg; g.emit('siren', { level: lv }); } } else g.sirenT = 0;
   const n = g.queue.length; g.stats.queueSum += n * dt; if (n > g.stats.queueMax) g.stats.queueMax = n;
 }
 

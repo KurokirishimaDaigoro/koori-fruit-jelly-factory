@@ -40,7 +40,11 @@ node tools/walk.mjs walk --days 7
 node tools/savecheck.mjs savecheck
 ```
 
-`shot.mjs` は1日のスクリーンショット、`walk.mjs` は複数日の通し（ガチャ・配置・リトライ・DAY1から）、`savecheck.mjs` は保存まわりの境界ケース。
+```bash
+node tools/queuecheck.mjs docs/screens/queue
+```
+
+`shot.mjs` は1日のスクリーンショット、`walk.mjs` は複数日の通し（ガチャ・配置・リトライ・DAY1から）、`savecheck.mjs` は保存まわりの境界ケース、`queuecheck.mjs` は客の行列（伸びる→警告→あふれ閉店→もう一度）。
 
 ## フォルダ
 

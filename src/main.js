@@ -55,7 +55,6 @@ function showMenu() {
   $('oSnd').onclick = () => { A.muted = !A.muted; save('kfj_mute', A.muted ? '1' : ''); lab(); };
   $('oShk').onclick = () => { R.optShake = !R.optShake; save('kfj_shake', R.optShake ? '' : '0'); lab(); };
   $('mCard').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = b.dataset.d; if (d === 'coin') g.coins += 200; else if (d === 'time') g.time = Math.min(g.time, 11); else g.earned = Math.max(g.earned, g.quota); hud(); });
-  R.titleArt($('hero'));
   $('mGo').onclick = () => closeModal();
 }
 const rankHTML = () => `<p class="rank">${g.rankName()}</p>` + (g.rankNext() ? `<p class="stat">次のランクまで あと ${g.rankNext()} 杯</p>` : '');
@@ -67,9 +66,9 @@ function showResult() {
     $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
-    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>${g.day}日目：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>${rankHTML()}
+    openModal(`${g.overflowed ? `<h2>行列があふれて閉店…</h2><p>${g.day}日目：のこり ${Math.ceil(g.time)}秒で お客さんが ${g.queueCap()}人をこえた<br>売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>` : `<h2>あと ${g.quota - g.earned} で閉店…</h2><p>${g.day}日目：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>`}${rankHTML()}
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
-      <button class="big" id="mRetry" type="button">${g.day}日目 をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
+      <button class="big" id="mRetry" type="button">${g.day}日目 をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマとお客さんの数を少しおまけします</p>
       <button class="ghost" id="mRe" type="button">1日目 からはじめる</button>`);
     $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
     $('mRe').onclick = () => { closeModal(); g = newGame(); g.start(); };

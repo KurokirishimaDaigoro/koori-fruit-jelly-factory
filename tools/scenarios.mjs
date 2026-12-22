@@ -10,11 +10,13 @@ import { join } from 'node:path';
 
 const SCEN = [
   { id: 'base', name: '今のまま', sets: [] },
-  { id: 'seat4', name: '最初から4席', sets: ['cust.seats=4', 'cust.firstCd=0.6,2.2,4,5.5'] },
-  { id: 'gap', name: '来客間隔を半分', sets: ['cust.gap=0.4,1'] },
+  // 2026-12-22 行列の導入で来客は queue.* に移った（cust.gap / cust.firstCd はもうない）
+  { id: 'seat4', name: '最初から4席', sets: ['cust.seats=4'] },
+  { id: 'gap', name: '来客を1.3倍（間隔 5.2→4）', sets: ['queue.gap0=4'] },
+  { id: 'qcap8', name: '行列 6→8マス', sets: ['queue.cap=8'] },
   { id: 'cap20', name: 'ゼリー受け 14→20', sets: ['tank.cap=20'] },
   { id: 'quota', name: 'ノルマの定数 70→110（序盤ほど重い）', sets: ['quota.a=110'] },
-  { id: 'seat4q', name: '4席＋ノルマ 110', sets: ['cust.seats=4', 'cust.firstCd=0.6,2.2,4,5.5', 'quota.a=110'] },
+  { id: 'seat4q', name: '4席＋ノルマ 110', sets: ['cust.seats=4', 'quota.a=110'] },
   { id: 'cap20q', name: 'ゼリー受け 20＋ノルマ 110', sets: ['tank.cap=20', 'quota.a=110'] },
 ];
 const PROFS = ['beginner', 'casual', 'normal', 'good', 'expert'];
@@ -56,6 +58,8 @@ function summarize(runs) {
     ratio13: med(early.map(x => x.earned / x.quota)), ratio46: med(mid.map(x => x.earned / x.quota)),
     met13: med(early.filter(x => x.stats.metAt != null).map(x => 75 - x.stats.metAt)), // ノルマ達成までにかかった秒
     left13: avg(early.map(x => x.stats.left)),
+    ovf: avg(runs.flatMap(r => r.days).map(x => (x.overflow ? 1 : 0))), // あふれた挑戦の割合（すべての日・やり直しを含む）
+    ovf13: avg(early.map(x => (x.overflow ? 1 : 0))),
   };
 }
 const R = {};
@@ -76,6 +80,7 @@ for (const [title, keys, fmt] of [
   ['序盤 DAY1〜3: 満杯だった秒（75秒中・平均）／売上÷ノルマ（中央）／ノルマ達成までの秒（中央）', ['full13', 'ratio13', 'met13'], (v, k) => (k === 'full13' ? v.toFixed(1) + '秒' : k === 'ratio13' ? v.toFixed(2) + '倍' : isNaN(v) ? '—' : v.toFixed(0) + '秒')],
   ['中盤 DAY4〜6: 満杯の秒／売上÷ノルマ', ['full46', 'ratio46'], (v, k) => (k === 'full46' ? v.toFixed(1) + '秒' : v.toFixed(2) + '倍')],
   ['やり直しの平均回数／序盤に待ちきれず帰った客（1日平均）', ['retry', 'left13'], v => v.toFixed(2)],
+  ['行列があふれた割合: DAY1〜3 の初回／すべての挑戦', ['ovf13', 'ovf'], v => pct(v)],
 ]) {
   L.push('', `### ${title}`, '', '| 案 | ' + PROFS.join(' | ') + ' |', '|---|' + PROFS.map(() => '---').join('|') + '|');
   for (const s of scen) L.push(`| ${s.id} | ` + PROFS.map(p => keys.map(k => fmt(R[s.id][p][k], k)).join(' / ')).join(' | ') + ' |');

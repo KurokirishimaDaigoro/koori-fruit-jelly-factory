@@ -167,15 +167,15 @@ for (const name of profs) {
   out[name] = runs;
   // 日ごとの集計（その日の最初の挑戦）
   console.log(`\n=== ${name}  (tap ${P.tap}s, boost ${P.boost || '-'}s, cut ${P.cut || '-'}s, miss ${P.miss})  seeds=${opt.seeds} retries=${opt.retries}`);
-  console.log('day quota | 到達 初回クリア率 | 売上 中央(p25-p75) 比 | 杯 帰客 満杯秒 | ゼリー 氷');
+  console.log('day quota | 到達 初回クリア率 | 売上 中央(p25-p75) 比 | 杯 帰客 満杯秒 | ゼリー 氷 | 来客 行列平均 最大 あふれ% あふれ時刻');
   for (let d = 1; d <= opt.days; d++) {
     const first = runs.map(r => r.days.find(x => x.day === d)).filter(Boolean);
     if (!first.length) break;
     const e = first.map(x => x.earned).sort((a, b) => a - b), q = first[0].quota;
     const med = e[e.length >> 1], p25 = e[Math.floor(e.length * 0.25)], p75 = e[Math.floor(e.length * 0.75)];
     const clr = first.filter(x => x.cleared).length / first.length;
-    const avg = f => (first.reduce((s, x) => s + f(x), 0) / first.length);
-    console.log(`${String(d).padStart(3)} ${String(q).padStart(5)} | ${String(first.length).padStart(4)} ${(clr * 100).toFixed(0).padStart(6)}% | ${String(med).padStart(5)} (${p25}-${p75}) ${(med / q).toFixed(2)} | ${avg(x => x.cups).toFixed(1).padStart(4)} ${avg(x => x.stats.left).toFixed(1).padStart(4)} ${avg(x => x.stats.fullT).toFixed(1).padStart(5)} | ${avg(x => x.stats.jellyMade.reduce((a, b) => a + b, 0)).toFixed(1).padStart(5)} ${avg(x => x.stats.iceMade).toFixed(1).padStart(4)}`);
+    const avg = (f, a = first) => (a.reduce((s, x) => s + f(x), 0) / a.length);
+    console.log(`${String(d).padStart(3)} ${String(q).padStart(5)} | ${String(first.length).padStart(4)} ${(clr * 100).toFixed(0).padStart(6)}% | ${String(med).padStart(5)} (${p25}-${p75}) ${(med / q).toFixed(2)} | ${avg(x => x.cups).toFixed(1).padStart(4)} ${avg(x => x.stats.left).toFixed(1).padStart(4)} ${avg(x => x.stats.fullT).toFixed(1).padStart(5)} | ${avg(x => x.stats.jellyMade.reduce((a, b) => a + b, 0)).toFixed(1).padStart(5)} ${avg(x => x.stats.iceMade).toFixed(1).padStart(4)} | ${avg(x => x.stats.arrivals).toFixed(1).padStart(4)} ${avg(x => x.stats.queueSum / Math.max(1, CFG.dayLen - x.timeLeft)).toFixed(2).padStart(6)} ${avg(x => x.stats.queueMax).toFixed(1).padStart(4)} ${(first.filter(x => x.overflow).length / first.length * 100).toFixed(0).padStart(5)}% ${(() => { const o = first.filter(x => x.overflow); return o.length ? (CFG.dayLen - avg(x => x.timeLeft, o)).toFixed(0).padStart(4) + '秒' : '   -'; })()}`);
   }
   const reach = runs.map(r => r.reached).sort((a, b) => a - b);
   console.log(`到達日 中央 ${reach[reach.length >> 1]}  最小 ${reach[0]}  最大 ${reach[reach.length - 1]}  (やり直し${opt.retries}回まで)`);
@@ -183,12 +183,13 @@ for (const name of profs) {
   const surv = []; for (let d = 1; d <= opt.days; d++) surv.push(runs.filter(r => r.reached > d).length / runs.length);
   const rUsed = runs.map(r => r.retries).sort((a, b) => a - b);
   const nDays = runs.reduce((a, r) => a + r.days.length, 0), churn = runs.reduce((a, r) => a + r.churns, 0) / nDays;
-  summary.push({ name, surv, churn, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
+  const tries = runs.flatMap(r => r.days), ovf = tries.filter(x => x.overflow).length / tries.length, fails = tries.filter(x => !x.cleared), ovfShare = fails.length ? fails.filter(x => x.overflow).length / fails.length : 0;
+  summary.push({ name, surv, churn, ovf, ovfShare, med: reach[reach.length >> 1], rMed: rUsed[rUsed.length >> 1], rAvg: rUsed.reduce((a, b) => a + b, 0) / runs.length });
   if (opt.verbose) for (const r of runs.slice(0, 3)) console.log('seed', r.seed, 'parts', JSON.stringify(r.own), r.days.map(d => `D${d.day}:${d.earned}/${d.quota}${d.cleared ? '' : '×'}`).join(' '));
 }
 if (summary.length) { // 腕前ごとの「何日目までクリアできたか」を1表に
   console.log(`\n=== 生き残り（DAY N をクリアした割合、やり直し${opt.retries}回まで） seeds=${opt.seeds}`);
-  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日');
-  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)}`);
+  console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日 あふれ/挑戦 失敗のうちあふれ');
+  for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)} ${(r.ovf * 100).toFixed(0).padStart(8)}% ${(r.ovfShare * 100).toFixed(0).padStart(10)}%`);
 }
 if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

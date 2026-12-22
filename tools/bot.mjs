@@ -10,6 +10,7 @@
 //   node tools/bot.mjs --give bell=2         # 開店前にパーツを持たせる（呼び込みベル2つ。カッター以外）
 //   node tools/bot.mjs --p unstick=wise      # 満杯の詰み解除の使い方（use=今まで／skip=使わない／wise=人らしく）
 //   node tools/bot.mjs --json out.json
+//   node tools/bot.mjs --starve ...                         # 要判断5 の材料: 欲しい味が受けにあるのに飲めない時間（既定の表は変わらない）
 //   node tools/bot.mjs --profile expert --trace 31676 --days 2   # 1シードだけ、5秒ごとのゼリー受けと客を表示（詰まりの調査用）
 import { CFG, PARTS } from '../src/game/config.js';
 import { Game, STEP, PZ, FA, TK } from '../src/game/game.js';
@@ -25,6 +26,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--json') { opt.json = v; i++; }
   else if (a === '--set') { opt.sets.push(v); i++; }
   else if (a === '--trace') { opt.trace = +v; i++; }
+  else if (a === '--starve') opt.starve = true;
   else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
   else if (a === '--give') { (opt.give ||= []).push(v); i++; } // --give bell=2: 開店前にパーツを持たせる（カッター以外）
   else if (a === '--verbose' || a === '-v') opt.verbose = true;
@@ -107,6 +109,7 @@ function bestNeeded(g) {
 }
 
 function playDay(g, P, brain) {
+  const SV = opt.starve ? { avail: 0, starved: 0, blocked: 0, mid: 0, long: 0, streak: new Map() } : null;
   let tapT = 0.5, boostT = 1, cutT = 1, stockT = 2, nekoT = 0, idle = false, waitFrom = null;
   while (g.state === 'play' || g.state === 'closing') {
     if (g.state === 'play') {
@@ -182,9 +185,30 @@ function playDay(g, P, brain) {
       }
       if (P.gacha && g.coins >= g.gachaCost + 10 && g.time > 5) { const p = g.buyGacha(); if (p) take(g, p); }
     }
+    const sv0 = SV && g.state === 'play' ? g.cust.map(cu => cu && cu.st === 'wait' ? { cu, vol: cu.cup.vol } : null) : null;
     g.step(STEP);
+    if (sv0) starveStep(g, SV, sv0);
     if (opt.trace && g.state === 'play' && Math.floor(g.time / 5) !== Math.floor((g.time + STEP) / 5)) trace(g);
   }
+  return SV;
+}
+// --starve（要判断5 の材料。既定の出力は変えない）: 席で待つお客さんの欲しい味が受けに 0.3 以上あるのに、この刻みで1滴も飲めなかった時間。
+// そのうち、吸い込み口のすぐそばに違う味がいる（口が別の味でふさがれている）時間。同じ人が2秒・5秒以上つづけて飲めなかった回数
+function starveStep(g, SV, sv0) {
+  const P = CFG.cup;
+  sv0.forEach((s, i) => {
+    if (!s) return; const cu = s.cu;
+    if (g.cust[i] !== cu || cu.st !== 'wait' || cu.cup.vol >= P.size - 1e-4) { SV.streak.delete(cu); return; }
+    let have = 0; for (const j of g.jelly) if (!j.ice && cu.want.includes(j.t)) have += j.vol;
+    if (have < 0.3) { SV.streak.delete(cu); return; }
+    SV.avail += STEP;
+    if (cu.cup.cur || cu.cup.vol > s.vol + 1e-9) { SV.streak.delete(cu); return; }
+    SV.starved += STEP;
+    const n = g.L.nozzle(i); let block = false;
+    for (const j of g.jelly) if (!j.ice && !cu.want.includes(j.t) && Math.hypot(n.x - j.x, n.y - j.y) < j.r + P.catch + 4) { block = true; break; }
+    if (block) SV.blocked += STEP;
+    const t = (SV.streak.get(cu) || 0) + STEP; SV.streak.set(cu, t); if (t - STEP < 2 && t >= 2) SV.mid++; if (t - STEP < 5 && t >= 5) SV.long++;
+  });
 }
 const FN = ['苺', '橙', '瓜', '藍', '檸'];
 function trace(g) {
@@ -202,8 +226,9 @@ function runSeed(seed, P) {
   const days = [];
   let retries = 0;
   while (g.day <= opt.days) {
-    playDay(g, P, brain);
+    const sv = playDay(g, P, brain);
     const h = g.history[g.history.length - 1];
+    if (sv) { delete sv.streak; h.starve = sv; }
     days.push(h);
     if (g.cleared) {
       const ch = g.choices; let pi = 0, pr = 99;
@@ -252,5 +277,13 @@ if (summary.length) { // 腕前ごとの「何日目までクリアできたか�
   console.log(`\n=== 生き残り（DAY N をクリアした割合、やり直し${opt.retries}回まで） seeds=${opt.seeds}`);
   console.log('腕前      ' + Array.from({ length: opt.days }, (_, i) => String(i + 1).padStart(5)).join('') + ' | 到達中央 やり直し平均 盤面動かし/日 あふれ/挑戦 失敗のうちあふれ あふれのうちノルマ済');
   for (const r of summary) console.log(r.name.padEnd(10) + r.surv.map(v => (Math.round(v * 100) + '%').padStart(5)).join('') + ` | ${String(r.med).padStart(6)} ${r.rAvg.toFixed(2).padStart(8)} ${r.churn.toFixed(1).padStart(8)} ${(r.ovf * 100).toFixed(0).padStart(8)}% ${(r.ovfShare * 100).toFixed(0).padStart(10)}% ${(r.ovfMet * 100).toFixed(0).padStart(12)}%`);
+}
+if (opt.starve) { // 要判断5 の材料（1日あたり、挑戦した日ぜんぶ）
+  console.log('\n=== 飲めない時間（要判断5、席のお客さんの延べ秒／1日）: 欲しい味が受けにある / そのうち1滴も飲めない / そのうち口のそばに違う味 / 2秒・5秒以上つづいた回数');
+  for (const [name, runs] of Object.entries(out)) for (const D of [[1, 3], [4, 6], [7, 9], [10, 12]]) {
+    const ds = runs.flatMap(r => r.days).filter(d => d.day >= D[0] && d.day <= D[1] && d.starve); if (!ds.length) continue;
+    const a = k => ds.reduce((x, d) => x + d.starve[k], 0) / ds.length, av = a('avail'), st = a('starved');
+    console.log(`${name.padEnd(9)} DAY${D[0]}-${D[1]}  ある ${av.toFixed(1)}  飲めない ${st.toFixed(1)}（${av ? Math.round(st / av * 100) : 0}%）  口に違う味 ${a('blocked').toFixed(1)}（${st ? Math.round(a('blocked') / st * 100) : 0}%）  2秒以上 ${a('mid').toFixed(2)} 回  5秒以上 ${a('long').toFixed(2)} 回`);
+  }
 }
 if (opt.json) { const fs = await import('node:fs'); fs.writeFileSync(opt.json, JSON.stringify(out, null, 1)); }

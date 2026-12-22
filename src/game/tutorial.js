@@ -12,6 +12,9 @@ export const TIPS = {
   cust: 'お客さんは Tシャツの味のゼリーだけ吸うよ\nタップすると吸引ブースト！',
   frozen: '凍ったピースは となりでマッチすると解凍\nタップすると氷のまま工場へ。霜は広がる！',
   full: 'ゼリー受けがいっぱい！ お客さんの欲しい味を作ろう\nまねきねこを リズムよくタップすると お客さんが来る',
+  factoryFull: '工場がフルーツでいっぱい！\nカッターや刃で切って ゼリーにしよう',
+  aroma: 'いい匂い！ 受け口ギリギリまでためると\nお客さんが来やすくなる',
+  spill: '受け口からあふれた！ 残り時間がへった\nギリギリで止めよう',
   queue: '行列があふれそう！ あふれると閉店\nお客さんをタップして 早く売ろう',
   newFruit: t => `新しいフルーツ「${FRUITS[t].name}」が登場！`,
 };
@@ -45,7 +48,9 @@ export function stepTutorial(g, dt) {
     }
   } else if (g.tips) {
     if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
-    else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4);
+    else if (factoryFull(g)) once(g, 'full', CFG.tank.spill.on ? TIPS.factoryFull : TIPS.full, L.fBot - 26, 4);
+    else if (g.stats.spillVol > 0) once(g, 'spill', TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）
+    else if (g.aromaOn) once(g, 'aroma', TIPS.aroma, L.fBot - 26, 4);
   }
   // 行列の警告（段階2以上）の帯は工場の上のはし（fy+6〜fy+26）に出る。吹き出しがそこにかかるなら下へずらす
   // 吹き出しの高さは 1行18px＋10px（render の仮UI）。帯の下に4pxあける

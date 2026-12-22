@@ -18,6 +18,13 @@ await page.evaluate(async () => {
   globalThis.__sirens = []; globalThis.__lv = []; const A = __kfj.A || null;
   const g0 = __kfj; const orig = g0.g.drainEvents.bind(g0.g);
   g0.g.drainEvents = () => { const e = orig(); for (const x of e) if (x.type === 'siren') __sirens.push(x.level + (x.strong ? '強' : '弱')); else if (x.type === 'queueLevel' || x.type === 'tankFull') __lv.push(x.type + ':' + (x.level ?? (x.on ? 'on' : 'off'))); return e; };
+  // 音のフック（2026-12-23）: イベント1つずつ鳴らして、何回 tone が呼ばれたかを数える。
+  // サイレンの二重発音（1つの siren で4音以上）や、サイレン以外からのサイレンらしい音（ゼリー受けの満杯でくり返す警告など）を見つける
+  globalThis.__au = { sirenTones: [], sirenLikeOther: [], sirenWhileCalm: 0, pausedSirens: 0, fullOnly: 0 };
+  { const A = __kfj.A, on = A.onEvents.bind(A), tone = A.tone.bind(A); let cur = null, n = 0;
+    A.tone = (f0, f1, dur, vol, type, ...rest) => { n++; if (cur !== 'siren' && type === 'triangle' && [660, 880, 784.875, 1046.5].some(f => Math.abs(f0 - f) < 1)) __au.sirenLikeOther.push(cur + ':' + type + ':' + Math.round(f0)); return tone(f0, f1, dur, vol, type, ...rest); };
+    A.onEvents = evs => { for (const e of evs) { cur = e.type; n = 0; on([e]); if (e.type === 'siren') { __au.sirenTones.push(n); if (__kfj.g.queueLevel() < 2) __au.sirenWhileCalm++; if (!document.getElementById('modal').hidden) __au.pausedSirens++; } } cur = null; };
+  }
   globalThis.__q = {
     state() { const g = __kfj.g, m = document.getElementById('modal');
       return { day: g.day, st: g.state, t: +g.time.toFixed(1), q: g.queue.length, cap: g.queueCap(), lv: g.queueLevel(), seated: g.cust.filter(Boolean).length, earned: g.earned, quota: g.quota,
@@ -55,7 +62,17 @@ const marks = [
   [s => s.q >= 16, 'queue-5-rows4', '4列まで埋まった'],
   [s => s.lv >= 3, 'queue-6-danger', '危険（強い赤・速いサイレン）'],
 ];
+let paused = false;
 for (let i = 0, m = 0; i < 1200 && m < marks.length; i++) { const s = await S();
+  if (!paused && s.lv >= 2 && m >= 3) { // 警告のあいだにポーズ → 2秒待つ → つづける。ポーズ中はサイレンも時計も止まる
+    paused = true; const n0 = await page.evaluate(() => __sirens.length), t0 = s.t;
+    await page.click('#bMenu'); await page.waitForTimeout(300);
+    const title = await page.evaluate(() => (document.querySelector('#mCard h2') || {}).textContent);
+    await page.screenshot({ path: OUT + '/queue-4b-pause.png' }); await page.waitForTimeout(2000);
+    const mid = await S(), n1 = await page.evaluate(() => __sirens.length);
+    await page.click('#mGo'); await page.waitForTimeout(1200); const after = await S();
+    say(`ポーズ「${title}」: 時計 ${t0}→${mid.t}（止まる）、サイレン ${n1 - n0} 回（0のはず）→ つづける: 時計 ${after.t}、モーダル「${after.modal}」`);
+    continue; }
   if (s.st !== 'play') break;
   // 撮ったあとも条件を満たしているときだけ採用（撮るまでに客が座って段階が下がることがある）
   if (marks[m][0](s)) { await page.waitForTimeout(150); await page.screenshot({ path: OUT + '/' + marks[m][1] + '.png' }); const s2 = await S(); if (marks[m][0](s2)) { say(marks[m][2] + ' ' + JSON.stringify(s2)); m++; } continue; }
@@ -68,5 +85,6 @@ await page.screenshot({ path: OUT + '/queue-8-result.png' });
 say('結果画面: ' + (await page.locator('#mCard').innerText()).replace(/\n+/g, ' / '));
 await page.click('#mRetry'); await page.waitForTimeout(500); say('もう一度 ' + JSON.stringify(await S()));
 await play(20); say('もう一度の途中 ' + JSON.stringify(await S())); await page.screenshot({ path: OUT + '/queue-9-retry.png' });
+say('音: ' + JSON.stringify(await page.evaluate(() => ({ '1回のサイレンの音の数': [...new Set(__au.sirenTones)], サイレンの数: __au.sirenTones.length, サイレン以外のサイレンらしい音: Object.entries(__au.sirenLikeOther.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {})), 段階2未満のサイレン: __au.sirenWhileCalm, ポーズ中のサイレン: __au.pausedSirens }))));
 say('コンソールエラー ' + errs.length + ' ' + errs.slice(0, 5).join(' | '));
 await b.close();

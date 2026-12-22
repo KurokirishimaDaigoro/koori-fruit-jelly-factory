@@ -36,16 +36,17 @@ const HOW = `<ul class="how">
 </ul>`;
 
 function showTitle() {
-  openModal(`<h1>こおりフルーツ工場<br>ゼリー版</h1>
+  openModal(`<canvas id="hero" width="560" height="272" aria-hidden="true"></canvas><h1>こおりフルーツ工場<br><span>ゼリー版</span></h1>
     <p>そろえて、切って、ぷるぷるゼリーに。<br>お客さんが欲しい味だけ吸っていく。</p>
     ${best ? `<p>ベストスコア <b>${best}</b></p>` : ''}
     <button class="big" id="mGo" type="button">開店する</button>
     <details><summary>あそびかたを見る</summary>${HOW}</details>`);
+  R.titleArt($('hero'));
   $('mGo').onclick = () => { A.init(); closeModal(); g.start(); };
 }
 function showMenu() {
   const dbg = location.hash === '#debug' ? `<p><button class="ghost" data-d="coin" type="button">+200コイン</button><button class="ghost" data-d="time" type="button">のこり11秒</button><button class="ghost" data-d="quota" type="button">ノルマ達成</button></p>` : '';
-  openModal(`<h2>ひとやすみ</h2><p>DAY ${g.day}・これまでに <b>${g.cups}杯</b> 販売</p>${rankHTML()}
+  openModal(`<h2>ひとやすみ</h2><p>${g.day}日目・これまでに <b>${g.cups}杯</b> 販売</p>${rankHTML()}
     <button class="ghost" id="oSnd" type="button"></button><button class="ghost" id="oShk" type="button"></button>${dbg}
     <details><summary>あそびかた</summary>${HOW}</details>
     <button class="big" id="mGo" type="button">つづける</button>`);
@@ -54,21 +55,22 @@ function showMenu() {
   $('oSnd').onclick = () => { A.muted = !A.muted; save('kfj_mute', A.muted ? '1' : ''); lab(); };
   $('oShk').onclick = () => { R.optShake = !R.optShake; save('kfj_shake', R.optShake ? '' : '0'); lab(); };
   $('mCard').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = b.dataset.d; if (d === 'coin') g.coins += 200; else if (d === 'time') g.time = Math.min(g.time, 11); else g.earned = Math.max(g.earned, g.quota); hud(); });
+  R.titleArt($('hero'));
   $('mGo').onclick = () => closeModal();
 }
 const rankHTML = () => `<p class="rank">${g.rankName()}</p>` + (g.rankNext() ? `<p class="stat">次のランクまで あと ${g.rankNext()} 杯</p>` : '');
 function showResult() {
   if (g.cleared && !g.choices) return; // ごほうびは選択ずみ（カッターの置き場所を選んでいる途中など）
   if (g.cleared) {
-    openModal(`<h2>DAY ${g.day} クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>${rankHTML()}
+    openModal(`<h2>${g.day}日目 クリア！</h2><p>今日は <b>${g.dayCups}杯</b> 売って、売上 <b>${g.earned}</b>（ノルマ ${g.quota}）${g.festBonus ? `<br>おまつりボーナス <b>+${g.festBonus}コイン</b>` : ''}</p>${rankHTML()}
       <p>ごほうびのパーツを1つ選べます</p><div class="parts">${g.choices.map((p, i) => partHTML(p, 'button', i)).join('')}</div>`);
     $('mCard').querySelectorAll('button.part').forEach(b => b.onclick = () => { closeModal(); g.chooseReward(+b.dataset.i); placeBar(); });
   } else {
     if (g.score > best) { best = g.score; save('kfj_best', String(best)); }
-    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>DAY ${g.day}：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>${rankHTML()}
+    openModal(`<h2>あと ${g.quota - g.earned} で閉店…</h2><p>${g.day}日目：売上 <b>${g.earned}</b> / ノルマ ${g.quota}</p>${rankHTML()}
       <p>スコア <b>${g.score}</b>（ベスト ${best}）</p>
-      <button class="big" id="mRetry" type="button">DAY ${g.day} をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
-      <button class="ghost" id="mRe" type="button">DAY 1 からはじめる</button>`);
+      <button class="big" id="mRetry" type="button">${g.day}日目 をもう一度</button><p class="stat">パーツとコインはそのまま。ノルマを少しおまけします</p>
+      <button class="ghost" id="mRe" type="button">1日目 からはじめる</button>`);
     $('mRetry').onclick = () => { closeModal(); g.retryDay(); };
     $('mRe').onclick = () => { closeModal(); g = newGame(); g.start(); };
   }

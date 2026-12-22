@@ -1,10 +1,10 @@
-/* 画面の枠（HUD・モーダル）。初版。Codex 側で見た目を詰める想定 */
+/* 画面の枠（HUD・モーダル）。いちごミルク */
 :root {
-  --ink: #0e1d27; --panel: #17303d; --line: #2a4a5a; --steel: #9fb4c0; --cream: #fff3d9;
-  --coin: #ffcf3f; --berry: #ff5c7a; --mint: #7ee0c3;
+  --ink: #fff4e7; --panel: #fffafa; --line: #eb99a9; --steel: #865364; --cream: #482342;
+  --coin: #ffcf51; --berry: #e73367; --mint: #59d6bf;
   --f-display: "Mochiy Pop One", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
   --f-body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
-  color-scheme: dark;
+  color-scheme: light;
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
@@ -31,16 +31,16 @@ body {
 .timer.mid { --tc: var(--coin); }
 .timer.alarm { --tc: var(--berry); animation: alarm .45s ease-in-out infinite alternate; }
 @keyframes alarm { to { transform: scale(1.1); } }
-.coin { color: var(--coin); font-size: 14px; white-space: nowrap; }
+.coin { color: #a34a16; font-size: 14px; white-space: nowrap; }
 .coin b { color: var(--cream); }
 button { font: inherit; color: inherit; cursor: pointer; }
 .gacha { flex: 1; height: 30px; border-radius: 15px; border: 1px solid var(--line); background: var(--panel); color: var(--steel); }
-.gacha.can { background: var(--coin); color: var(--ink); border-color: var(--coin); }
+.gacha.can { background: var(--coin); color: var(--ink); border-color: #a34a16; }
 .gacha b { font-family: var(--f-display); font-weight: 400; }
 .menu { width: 34px; height: 30px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
 #stage { flex: 1; min-height: 0; position: relative; }
 #cv { position: absolute; inset: 0; display: block; touch-action: none; }
-#placeBar { position: absolute; left: 0; right: 0; bottom: 8px; margin: auto; width: fit-content; max-width: 96%; display: flex; gap: 8px; align-items: center; background: rgba(14,29,39,.92); border: 1px solid var(--mint); border-radius: 12px; padding: 8px 10px; font-size: 12px; }
+#placeBar { position: absolute; left: 0; right: 0; bottom: 8px; margin: auto; width: fit-content; max-width: 96%; display: flex; gap: 8px; align-items: center; background: var(--ink); border: 1px solid var(--mint); border-radius: 12px; padding: 8px 10px; font-size: 12px; }
 #placeBar button { border-radius: 8px; border: 1px solid var(--line); background: var(--panel); padding: 4px 8px; }
 #modal { position: fixed; inset: 0; background: rgba(8,16,22,.72); display: grid; place-items: center; z-index: 10; padding: 16px; }
 #mCard { width: min(380px, 100%); max-height: 92vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; text-align: center; }
@@ -50,21 +50,59 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .big { display: block; width: 100%; margin-top: 12px; padding: 12px; font-family: var(--f-display); font-size: 17px; border: none; border-radius: 14px; background: var(--coin); color: var(--ink); }
 .ghost { display: block; width: 100%; margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: transparent; }
 .parts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.part { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #10232d; }
+.part { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff4e7; }
 .part .rar { grid-row: span 2; align-self: center; font-family: var(--f-display); font-size: 13px; color: var(--steel); }
-.part.r-R .rar { color: var(--mint); } .part.r-SR .rar { color: var(--coin); }
+.part.r-R .rar { color: #007768; } .part.r-SR .rar { color: #a34a16; }
 .part small { color: var(--steel); font-weight: 500; }
 .cat { font-style: normal; font-size: 10px; margin-left: 6px; color: var(--steel); }
 .stat { font-size: 11px; color: var(--steel); }
 .how { text-align: left; padding-left: 0; list-style: none; font-weight: 500; line-height: 1.6; }
 .how li { display: flex; gap: 8px; margin: 8px 0; }
-.how i { font-style: normal; font-family: var(--f-display); color: var(--coin); }
+.how i { font-style: normal; font-family: var(--f-display); color: #a34a16; }
 
 /* ホールド枠・ゼリーカップ（持っているときだけ出る） */
 .tools { flex-wrap: wrap; gap: 6px; font-size: 11px; }
 .tools > span { color: var(--steel); }
 .tool { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--steel); }
 .tool.full { color: var(--cream); }
-.tool.arm { border-color: var(--mint); color: var(--mint); box-shadow: 0 0 0 2px rgba(126,224,195,.25); }
+.tool.arm { border-color: #007768; color: #007768; box-shadow: 0 0 0 2px rgba(126,224,195,.25); }
 .tool i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.rank { font-family: var(--f-display); color: var(--coin); }
+.rank { font-family: var(--f-display); color: #a34a16; }
+
+body, #modal:has(#hero) {
+  background-color: #fff1dd;
+  background-image: linear-gradient(#ff8da34a 50%,transparent 50%),linear-gradient(90deg,#ff8da34a 50%,transparent 50%);
+  background-size: 42px 42px;
+}
+#app { background: linear-gradient(#fff7ea,transparent); }
+#hud { padding-bottom: 5px; }
+.day, .coin { min-width: 62px; text-align:center; }
+.coin::first-letter { color: #ffbc28; -webkit-text-stroke: 1px #d78517; }
+.quota, .gacha, .menu, .timer, .big, .part, .ghost {
+  box-shadow: inset 0 2px #ffffff90, 0 3px #c7617e;
+  border: 1.5px solid #d56c89;
+}
+.quota { height: 29px; border-radius: 17px; }
+#hQ { font-size: clamp(11px,3vw,13px); font-weight:900; text-shadow:0 1px white; }
+#hQfill { background:#ffafc2; }
+.gacha,.menu { height:36px; font-size:14px; font-weight:900; }
+.menu { width:42px; }
+.gacha.can { color:var(--cream); border-color:#db8539; }
+#cv { border-radius:18px; }
+#modal { background:#67234375; backdrop-filter:blur(5px); }
+#mCard {
+  background:linear-gradient(white,#fff3df);
+  border: 3px solid #f488a5; border-radius:30px;
+  box-shadow: inset 0 0 0 4px white, 0 6px #cf6583,0 14px 28px #83294033;
+  padding:22px;
+}
+#hero { width:min(100%,280px); height:auto; }
+#mCard h1 { font-size:clamp(18px,6.6vw,27px); color:#59234a; text-shadow:0 3px #ffc7d4; }
+#mCard h1 span { display:inline-block; font-size:17px; padding:3px 24px; background:#ffe0e8; border-radius:20px; color:#bf285c; margin-top:8px; }
+#mCard h2 { color:#c42758; }
+.big,.menu { background:linear-gradient(#ff93ab,#ed3669); color:white; text-shadow:0 2px #aa2754; }
+.big { border-radius:24px; font-size:19px; }
+button:active { transform:translateY(2px); box-shadow:none; }
+summary { margin-top:13px; padding:8px; cursor:pointer; }
+.rank { background:#ffebae; padding:7px; border-radius:16px; }
+@media (prefers-reduced-motion:reduce) { .timer.alarm { animation:none; } }

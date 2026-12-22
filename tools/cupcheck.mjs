@@ -2,6 +2,7 @@
 //   python3 -m http.server 8080 &  node tools/cupcheck.mjs [出力フォルダ]
 // 1) 取りに来る（黄色の輪と「カップ」の札）→ 2) 持っていった瞬間 → 3) 選んだカップは持っていかない → 4) 見本の手で1日（カップ2つ）→ 5) 取りに来ている途中で「そこまで」
 import { createRequire } from 'module';
+import { frozenShot } from './freezeshot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/cup';
 import fs from 'node:fs'; fs.mkdirSync(OUT, { recursive: true });
@@ -28,9 +29,9 @@ const S = () => page.evaluate(() => { const g = __kfj.g; return { stocks: g.stoc
 const clip = { x: 0, y: 330, width: 390, height: 470 };
 await boot(21);
 say('場面 ' + JSON.stringify(await scene()));
-await page.waitForTimeout(450); say('1) 取りに来ている ' + JSON.stringify(await S())); await page.screenshot({ path: `${OUT}/cup-1-reach.png`, clip });
+await page.waitForTimeout(450); { const f = await frozenShot(page, S, `${OUT}/cup-1-reach.png`, { clip }); say('1) 取りに来ている ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
 await page.waitForFunction(() => __kfj.g.stocks[0] === null, null, { timeout: 3000 }); await page.waitForTimeout(120);
-say('2) 持っていった ' + JSON.stringify(await S())); await page.screenshot({ path: `${OUT}/cup-2-take.png`, clip });
+{ const f = await frozenShot(page, S, `${OUT}/cup-2-take.png`, { clip }); say('2) 持っていった ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
 // 3) カップ2つ目を満たし、選んでおく（とっておく）
 await page.evaluate(() => { const g = __kfj.g; g.queue.push(Object.assign({}, g.queue[0], { want: [0], cup: { vol: 0, mix: [0, 0, 0, 0, 0], ice: 0, cur: null } })); g.tapStock(1); g.tapStock(1); }); // 1回目で満たし、2回目で選ぶ
 await page.waitForTimeout(1500); say('3) 選んだカップ（とっておく） ' + JSON.stringify(await S())); await page.screenshot({ path: `${OUT}/cup-3-keep.png` });

@@ -3,6 +3,7 @@
 // 大型ゼリー受け4つ（受け口 38）・呼び込みベル2つ・ベンチ2つ・カッター＋自動ピックで、DAY9（おまつり）を見本の手（あふれる手は待つ）で遊ぶ。
 // クリアならごほうび → DAY10、未達ならもう一度。受け口・いい匂い・行列・あふれ（時間）が同時に起きる場面で、エラー・重なり・止まりがないかを見る
 import { createRequire } from 'module';
+import { frozenShot } from './freezeshot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/late', OVF = process.argv[3] === 'clear';
 const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -29,8 +30,8 @@ say('DAY9 開店 ' + JSON.stringify(await S()));
 let shotA = false, shotQ = false;
 for (let i = 0; i < 900; i++) { const s = await S(); if (s.st !== 'play') break;
   if (i % 50 === 0) say('  ' + JSON.stringify(s));
-  if (!shotA && s.aroma > 0.8) { await page.screenshot({ path: OUT + '/late-1-aroma.png' }); shotA = true; say('いい匂い ' + JSON.stringify(s)); }
-  if (!shotQ && s.lv >= 2) { await page.screenshot({ path: OUT + '/late-2-queue.png' }); shotQ = true; say('行列の警告 ' + JSON.stringify(s)); }
+  if (!shotA && s.aroma > 0.8) { const f = await frozenShot(page, S, OUT + '/late-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
+  if (!shotQ && s.lv >= 2) { const f = await frozenShot(page, S, OUT + '/late-2-queue.png'); shotQ = true; say('行列の警告 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
   await page.waitForTimeout(100); }
 say('DAY9 の終わり ' + JSON.stringify(await S()));
 await page.waitForFunction(() => !document.getElementById('modal').hidden, null, { timeout: 30000 }); await page.waitForTimeout(400);

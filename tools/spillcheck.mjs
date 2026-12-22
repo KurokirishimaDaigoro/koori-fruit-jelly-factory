@@ -2,6 +2,7 @@
 //   node tools/spillcheck.mjs [出力フォルダ]
 // DAY1: 見本の手を本物のクリックで打ち続ける → いい匂いに入った瞬間・あふれた瞬間を撮る。音のフックでサイレンが鳴らないことも数える
 import { createRequire } from 'module';
+import { frozenShot } from './freezeshot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/spill';
 const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -23,8 +24,8 @@ const tapBest = async brim => { const p = await page.evaluate(async brim => { co
 let shotA = false, shotS = false;
 for (let i = 0; i < 200; i++) {
   const s = await S(); if (i % 10 === 0) say("  " + JSON.stringify(s)); if (s.state !== "play") break;
-  if (!shotA && s.on && s.aroma > 0.6 && s.spillSec === 0) { await page.screenshot({ path: OUT + '/spill-1-aroma.png' }); shotA = true; say('いい匂い ' + JSON.stringify(s)); }
-  if (shotA && !shotS && s.spillSec > 0) { await page.waitForTimeout(120); await page.screenshot({ path: OUT + '/spill-2-spill.png' }); shotS = true; say('あふれた ' + JSON.stringify(await S())); }
+  if (!shotA && s.on && s.aroma > 0.6 && s.spillSec === 0) { const f = await frozenShot(page, S, OUT + '/spill-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
+  if (shotA && !shotS && s.spillSec > 0) { await page.waitForTimeout(120); const f = await frozenShot(page, S, OUT + '/spill-2-spill.png'); shotS = true; say('あふれた ' + (f.same ? '' : 'NG 撮るあいだに状態が変わった ') + JSON.stringify(f.s)); }
   await tapBest(!shotA || shotS); await page.waitForTimeout(400); // まずギリギリまで→匂いが強まったら1度あふれさせる→またギリギリ
 }
 await page.waitForFunction(() => __kfj.g.state !== 'play', null, { timeout: 90000 });

@@ -14,6 +14,7 @@ export const TIPS = {
   full: 'ゼリー受けがいっぱい！ お客さんの欲しい味を作ろう\nまねきねこを リズムよくタップすると お客さんが来る',
   aroma: 'いい匂い！ ボウルのふちギリギリまでためると\nお客さんが来やすくなる',
   spill: 'ふちからあふれた！ 残り時間がへった\nギリギリで止めよう',
+  spillEarly: n => `ふちからあふれた！ 残り時間がへった\nはじめの${n}日は へり方が少なめ。ギリギリで止めよう`,
   queue: '行列があふれそう！ あふれると閉店\nお客さんをタップして 早く売ろう',
   newFruit: t => `新しいフルーツ「${FRUITS[t].name}」が登場！`,
 };
@@ -48,7 +49,7 @@ export function stepTutorial(g, dt) {
   } else if (g.tips) {
     if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
     else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4); // 前の形（CFG.tank.spill.on=false）のときだけ。あふれる形では factoryFull は false
-    else if (g.stats.spillVol > 0) once(g, 'spill', TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）
+    else if (g.stats.spillVol > 0) once(g, 'spill', g.day <= CFG.tank.spill.early.days ? TIPS.spillEarly(CFG.tank.spill.early.days) : TIPS.spill, L.fBot - 26, 4); // 受け口からあふれる形（CFG.tank.spill）。序盤（要判断25）はへり方が少ないことも言う
     else if (g.aromaOn) once(g, 'aroma', TIPS.aroma, L.fBot - 26, 4);
   }
   // 行列の警告（段階2以上）の帯は工場の上のはし（fy+6〜fy+26）に出る。吹き出しがそこにかかるなら下へずらす

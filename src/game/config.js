@@ -72,8 +72,8 @@ export const CFG = {
     // aimPlus: 自動ピック（パーツ）が「ギリギリ」とみなす量。ゼリー受け＋工場の中＋落ちる途中 が 受け口＋aimPlus を超える手は打たない
     //   （工場の中は客が吸うあいだに減るので、+7 でゼリー受けがほぼ受け口まで。欲しい味なら さらに +aimNeed 個まで）。確認スクリプトもこれを使う。
     //   2026-12-23 に「受け口×1.5」から足し算に変えた（大型ゼリー受け4つで受け口38だと ×1.5=57 まで送って1日30秒あふれたため）
-    // early: 序盤のやさしさ（要判断25の候補、既定は使わない）。DAY が early.days 以下の日は、あふれの秒が secPer×early.mul
-    spill: { on: true, secPer: 1.5, aimPlus: 7, aimNeed: 3, early: { days: 0, mul: 0.33 }, carryFree: true },
+    // early: 序盤のやさしさ（要判断25、2026-12-23 kawa 決定: DAY1〜2 は 1/3）。DAY が early.days 以下の日は、あふれの秒が secPer×early.mul
+    spill: { on: true, secPer: 1.5, aimPlus: 7, aimNeed: 3, early: { days: 2, mul: 0.33 }, carryFree: true },
     //   carryFree: 前の日から持ち越したゼリー・工場のフルーツで、開店すぐにあふれる分は時間を減らさない（2026-12-23。もう一度のとき開店直後に15秒ほど減っていた）
   },
   // 【いい匂い】2026-12-23 kawa「ギリギリだといい匂いが店外に出て客が来やすくなる」（数値は仮、要判断26）

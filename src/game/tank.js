@@ -24,7 +24,8 @@ export function spawnJelly(g, t, ice, vol, x) {
 
 function spillOver(g, over) {
   if (over <= 1e-3) return;
-  const sec = over * CFG.tank.spill.secPer;
+  const E = CFG.tank.spill.early, sec = over * CFG.tank.spill.secPer * (g.day <= E.days ? E.mul : 1);
+  const over0 = over;
   g.time = Math.max(0, g.time - sec);
   g.stats.spillSec += sec;
   const top = g.jelly.filter(j => !j.ice && !j.dead).sort((a, b) => a.y - b.y); // 吸われている途中（dead）は残す
@@ -32,7 +33,7 @@ function spillOver(g, over) {
     if (over <= 1e-3) break;
     let k = Math.min(j.vol, over); over -= k; if (j.vol - k < 0.02) k = j.vol; // 小さすぎる残りは一緒に消す
     j.vol -= k; g.stats.spillVol += k; // spillVol は実際に消えた量
-    g.emit('spill', { x: j.x, y: j.y, t: j.t, vol: k, sec: k * CFG.tank.spill.secPer });
+    g.emit('spill', { x: j.x, y: j.y, t: j.t, vol: k, sec: k * sec / Math.max(1e-6, over0) });
     if (j.vol < 1e-6) j.gone = true; else j.r = jellyR(g, j.vol);
   }
   g.jelly = g.jelly.filter(j => !j.gone);
@@ -89,7 +90,8 @@ export const iceTier = r => (r >= 0.2 && r <= 0.4 ? 2 : r >= 0.08 && r <= 0.5 ? 
 export function priceOf(g, cup) {
   const P = CFG.price, tier = iceTier(cup.ice / CFG.cup.size);
   const im = tier === 2 ? g.S.ice : tier === 1 ? P.iceNear : tier === -1 ? P.iceOver : 1;
-  return { tier, price: Math.max(1, Math.round(P.base * (1 + P.dayGrow * (g.day - 1)) * g.S.price * im * comboMult(g))) };
+  const ar = 1 + (g.aroma || 0) * CFG.aroma.price; // いい匂いで売値（既定 price 0 で変わらない）
+  return { tier, price: Math.max(1, Math.round(P.base * (1 + P.dayGrow * (g.day - 1)) * g.S.price * im * comboMult(g) * ar)) };
 }
 
 function sell(g, i) {
@@ -158,7 +160,7 @@ function returnJelly(g, t, ice, vol, x, y) {
 }
 
 // ---- 行列 ----
-export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0);
+export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0) + CFG.queue.bellCap * (g.own.bell || 0);
 // 警告の段階 0〜3（埋まった割合が CFG.queue.warn の何番目まで来たか）
 // 行列の危険度の段階。上がるのはしきい値ちょうど、下がるのはしきい値より warnHyst 下まで減ってから（客が1人座るたびに段階が上下してサイレンが強に戻るのを防ぐ）
 export function rawQueueLevel(g) { const f = g.queue.length / queueCap(g); let k = 0; for (const w of CFG.queue.warn) if (f >= w) k++; return k; }
@@ -225,6 +227,9 @@ function stepQueueAlarm(g, dt) {
   }
 }
 
+// いい匂いの帯の入口（受け口に対する割合）。fromStep で日がたつほど下がる（既定 0 で いつも from）
+export const aromaFrom = g => Math.max(CFG.aroma.fromMin, CFG.aroma.from - CFG.aroma.fromStep * (g.day - 1));
+
 // ゼリー受けの満杯（パズルが止まる状態）。変わった瞬間だけ tankFull {on}。行列の危険とは別の知らせで、サイレンは使わない
 export function stepTankFull(g, dt) {
   const v = tankFlavorVol(g), on = g.tankFull ? v >= g.S.cap - 1 : v >= g.S.cap - 0.5; // 0.5 の幅で出たり消えたりしない
@@ -232,7 +237,7 @@ export function stepTankFull(g, dt) {
   // いい匂い（ギリギリ）: 受け口の from 以上で入り、off 未満で外れる。強さ g.aroma（0〜1）はなめらかに上下
   const A = CFG.aroma, f = v / g.S.cap;
   if (!A.on) { g.aroma = 0; g.aromaOn = false; return; }
-  const inZone = g.aromaOn ? f >= A.off : f >= A.from;
+  const from = aromaFrom(g), inZone = g.aromaOn ? f >= from - (A.from - A.off) : f >= from;
   if (inZone !== g.aromaOn) { g.aromaOn = inZone; g.emit('aroma', { on: inZone, fill: f }); }
   g.aroma = clamp(g.aroma + (inZone ? A.rise : -A.fall) * dt, 0, 1);
   if (inZone) g.stats.aromaT += dt;

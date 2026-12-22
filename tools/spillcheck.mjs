@@ -16,9 +16,9 @@ await page.click('#mGo'); await page.waitForTimeout(300);
 const pos = (lx, ly) => page.evaluate(([lx, ly]) => { const R = __kfj.R, r = R.cv.getBoundingClientRect(); return { x: r.left + R.ox + lx * R.scale, y: r.top + R.oy + ly * R.scale }; }, [lx, ly]);
 const S = () => page.evaluate(async () => { const TK = await import('./src/game/tank.js'); const g = __kfj.g; return { t: +g.time.toFixed(1), vol: +TK.tankFlavorVol(g).toFixed(1), cap: g.S.cap, aroma: +g.aroma.toFixed(2), on: g.aromaOn, spillSec: +g.stats.spillSec.toFixed(1), arrivals: g.stats.arrivals, earned: g.earned, state: g.state }; });
 const say = s => console.log(s);
-// brim=true: 受け口ギリギリまで（PZ.overAim。ゼリー受け＋工場の中＋落ちる途中＋この手 ≤ 受け口×1.8）だけ打つ。false: 何も気にせず打つ
+// brim=true: 受け口ギリギリまで（PZ.overAim。ゼリー受け＋工場の中＋落ちる途中＋この手 ≤ 受け口＋11）だけ打つ。false: 何も気にせず打つ
 const tapBest = async brim => { const p = await page.evaluate(async brim => { const PZ = await import('./src/game/puzzle.js'); const g = __kfj.g, h = PZ.bestGroup(g); if (!h) return null;
-  if (brim && PZ.overAim(g, h.g, 1.8)) return null; // 本体の「ギリギリ」（CFG.tank.spill.aim 1.5）より少し攻める
+  if (brim && PZ.overAim(g, h.g, 11)) return null; // 本体の「ギリギリ」（CFG.tank.spill.aimPlus 7）より少し攻める
   return [PZ.cellX(g, h.x), PZ.cellY(g, h.y)]; }, brim); if (p) { const c = await pos(p[0], p[1]); await page.mouse.click(c.x, c.y); } };
 let shotA = false, shotS = false;
 for (let i = 0; i < 200; i++) {

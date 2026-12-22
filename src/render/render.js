@@ -1,7 +1,7 @@
 // 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
-import { tankFlavorVol, brimY } from '../game/tank.js';
+import { tankFlavorVol, brimY, aromaFrom } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
 const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
@@ -395,11 +395,11 @@ export class Renderer {
       // 仮: 量のめもり（右はし）。上の線＝受け口（ここを超えるとあふれて時間がへる）、黄色の帯＝いい匂いの帯（ギリギリ）
       const gx = L.tx1 - 6;
       c.fillStyle = 'rgba(159,180,192,.25)'; c.fillRect(gx, L.ty0, 5, H);
-      if (AR.on) { c.fillStyle = 'rgba(255,196,60,.35)'; c.fillRect(gx - 1, L.ty0, 7, H * (1 - AR.from)); }
+      if (AR.on) { c.fillStyle = 'rgba(255,196,60,.35)'; c.fillRect(gx - 1, L.ty0, 7, H * (1 - aromaFrom(g))); }
       c.fillStyle = g.aromaOn ? COIN : fill > 0.6 ? '#f2a6b8' : 'rgba(159,180,192,.8)'; c.fillRect(gx, L.ty1 - H * Math.min(1, fill), 5, H * Math.min(1, fill));
       c.fillStyle = '#8a5a00'; c.fillRect(gx - 3, L.ty0, 11, 2);
       // 仮: ゼリー受けの中の「受け口」の線（ここまでゼリーの山が来たらあふれはじめる）と、その下のいい匂いの帯
-      const by = brimY(g), bz = L.ty1 - (L.ty1 - by) * (AR.on ? AR.from : 1);
+      const by = brimY(g), bz = L.ty1 - (L.ty1 - by) * (AR.on ? aromaFrom(g) : 1);
       if (AR.on) { c.fillStyle = g.aromaOn ? 'rgba(255,196,60,.28)' : 'rgba(255,196,60,.12)'; c.fillRect(L.tx0 + 2, by, L.tx1 - L.tx0 - 12, bz - by); }
       c.save(); c.setLineDash([6, 5]); c.strokeStyle = fill >= 1 ? BERRY : '#c98a2b'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(L.tx0 + 2, by); c.lineTo(L.tx1 - 10, by); c.stroke(); c.restore();

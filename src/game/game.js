@@ -135,7 +135,7 @@ export class Game {
       case 'sign': S.price += 0.15; break;
       case 'bench': S.patience += 0.25; break;
       case 'glass': S.ice += 0.15; break;
-      case 'bell': S.cust *= 0.75; break;
+      case 'bell': S.cust *= CFG.queue.bellMul; break; // 行列のマスは TK.queueCap
       case 'tank': S.cap += CFG.tank.capPerPart; break;
       case 'pump': S.pump++; break;
       case 'wide': PZ.growBoard(this); break;
@@ -161,7 +161,7 @@ export class Game {
   endDay() {
     this.state = 'closing'; this.closeT = 0.9;
     this.tip = null; this.holdArm = -1; this.stockSel = -1; // 「そこまで」で吹き出しと選択中の枠を片づける（元ゲームと同じ）
-    this.cleared = !this.overflowed && this.earned >= this.quota;
+    this.cleared = (!this.overflowed || CFG.queue.ovfMet === 'clear') && this.earned >= this.quota; // ovfMet: ノルマ後のあふれ（要判断27）
     this.emit('dayEnd', { cleared: this.cleared, overflow: this.overflowed });
   }
   showResult() {

@@ -185,9 +185,10 @@ export function needBy(g) {
 }
 
 // おすすめのマッチ。足りない味を優先し、余っている味は避ける。満杯のときは、いま送れる味だけ（canMake）
-export function bestGroup(g) {
+// noShuffle: 詰み解除のうち「盤面を動かすだけ」の手（欲しくない味を送る）と、欲しくない味の凍ったピースは返さない（自動ピック用）
+export function bestGroup(g, noShuffle) {
   const need = needBy(g), want = need.map(n => (n > 0 ? Math.min(n, 3) * 2 : -Math.max(0, -n - 2) * 0.6));
-  const full = factoryFull(g), ok = need.map((_, t) => !full || canMake(g, t, need)), stuck = full && unstickRoom(g) && isStuck(g, need);
+  const full = factoryFull(g), ok = need.map((_, t) => !full || canMake(g, t, need)), stuck = full && !noShuffle && unstickRoom(g) && isStuck(g, need);
   const seen = new Set(); let best = null, bs = -1e9;
   for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
     const p = g.grid[x][y]; if (!p || p.frozen || p.off < -4 || seen.has(x + ',' + y)) continue;

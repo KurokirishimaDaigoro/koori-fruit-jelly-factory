@@ -225,7 +225,7 @@ export class Game {
       this.pickT -= dt;
       if (this.pickT <= 0) {
         this.pickT = this.pickGap();
-        const bg = this.holdArm < 0 ? PZ.bestGroup(this) : null; // ホールド選択中は待つ（元ゲームと同じ）。満杯なら送れる味だけ返る
+        const bg = this.holdArm < 0 ? PZ.bestGroup(this, true) : null; // ホールド選択中は待つ（元ゲームと同じ）。満杯なら送れる味だけ返る（詰み解除の「盤面を動かすだけ」の手は自動では打たない）
         if (bg && bg.frozen) { this.pickHalf = !this.pickHalf; if (!this.pickHalf) PZ.tapCell(this, bg.x, bg.y); }
         else if (bg) { this.pickHalf = false; PZ.tapCell(this, bg.x, bg.y); } else this.pickT = 0.5;
       }

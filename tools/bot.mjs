@@ -166,11 +166,18 @@ function playDay(g, P, brain) {
       if (P.boost && g.stocks.length) { // ゼリーカップ: たまってきたらすくい、合う客がいれば渡す（客タップできる腕前だけ）
         stockT -= STEP;
         if (stockT <= 0) {
-          stockT = 1.5;
+          stockT = P.cupq ? 0.5 : 1.5; // cupq の人は、カップをこまめに見る
           const k = g.stocks.findIndex(s => s);
           const i = k < 0 ? -1 : g.cust.findIndex(cu => cu && cu.st === 'wait' && cu.cup.vol < 1 && cu.want.includes(g.stocks[k].t));
           if (i >= 0) { g.tapStock(k); g.tapCustomer(i); }
-          else { const e = g.stocks.findIndex(s => !s); if (e >= 0 && TK.tankFlavorVol(g) / g.S.cap > 0.55) g.tapStock(e); }
+          else {
+            const e = g.stocks.findIndex(s => !s);
+            // P.cupq（--p cupq=1、既定なし＝前と同じ）: 受けのいちばん多い味（カップにすくわれる味）を、行列の誰かが欲しがっていたら、すぐ満たす
+            // （カップの自動受け渡し、要判断29 をねらって使う人のまね）。なければ前と同じく、受けが 55% をこえたら満たす
+            let want = false;
+            if (P.cupq && e >= 0) { const { v } = TK.tankVolBy(g); let top = 0; for (let t = 1; t < 5; t++) if (v[t] > v[top]) top = t; want = v[top] >= CFG.cup.size * (1 - CFG.stock.ice) && g.queue.some(c => c.want.includes(top)); }
+            if (e >= 0 && (want || TK.tankFlavorVol(g) / g.S.cap > 0.55)) g.tapStock(e);
+          }
         }
       }
       if (P.gacha && g.coins >= g.gachaCost + 10 && g.time > 5) { const p = g.buyGacha(); if (p) take(g, p); }

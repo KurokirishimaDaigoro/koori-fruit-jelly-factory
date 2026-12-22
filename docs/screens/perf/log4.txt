@@ -1,0 +1,2 @@
+CPU ×4 遅く: {"day":9,"state":"play","t":44.3,"steps":739,"frames":246,"step":{"med":2.1,"p95":4.9,"max":24.7},"draw":{"med":9.1,"p95":17.3},"frameGap":{"med":126.4,"p95":181},"maxJelly":150,"maxBodies":146}
+コンソールエラー 0 

@@ -199,7 +199,7 @@ export class Game {
     for (const b of this.bodies) b.carry = true; for (const q of this.spawnQ) q.carry = true;
     this.spillFree = CFG.tank.spill.on && CFG.tank.spill.carryFree ? TK.carryExcess(this) : 0;
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
-    this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
+    this.queue = []; this.stockReach = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
     this.state = 'play';
     this.emit('dayStart', { day: this.day, fest: this.fest, retry: this.ease > 0, note: this.dayNote() });
     TU.onDayStart(this);
@@ -216,7 +216,7 @@ export class Game {
     const pd = this.stop > 0 ? 0 : dt; if (this.stop > 0) this.stop -= dt; // 手で切った瞬間は工場を一瞬止める（時計は止めない）
     PZ.stepPuzzle(this, dt);
     if (this.spillFree > 0) this.spillFree = Math.min(this.spillFree, TK.carryExcess(this));
-    if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); }
+    if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); if (this.state === 'play') TK.stepStockAuto(this, pd); }
     TK.stepSpillFx(this, dt);
     TK.stepCustomers(this, dt);
     if (this.state === 'play') TK.stepTankFull(this, dt);

@@ -91,7 +91,7 @@ function renderTools() {
   if (g.hold.length) h += '<span>ホールド</span>' + g.hold.map((b, i) => { const a = g.holdArm === i;
     return `<button type="button" class="tool${b ? ' full' : ''}${a ? ' arm' : ''}" data-k="h" data-i="${i}">${a ? (b ? '入れかえるピースをタップ' : '抜き取るピースをタップ') : b ? `<i style="background:${FRUITS[b.t].color}"></i>${FRUITS[b.t].name}${b.frozen ? ' 氷' : ''}` : '空き'}</button>`; }).join('');
   if (g.stocks.length) h += '<span>カップ</span>' + g.stocks.map((b, i) => { const a = g.stockSel === i;
-    return `<button type="button" class="tool${b ? ' full' : ''}${a ? ' arm' : ''}" data-k="s" data-i="${i}">${a ? 'お客さんをタップ' : b ? `<i style="background:rgb(${FRUITS[b.t].jelly})"></i>${FRUITS[b.t].name}${b.ice > 0 ? ' 氷' : ''}` : '空カップ'}</button>`; }).join('');
+    return `<button type="button" class="tool${b ? ' full' : ''}${a ? ' arm' : ''}" data-k="s" data-i="${i}">${a ? (CFG.stock.auto && CFG.stock.auto.on ? 'お客さんをタップ（とっておく）' : 'お客さんをタップ') : b ? `<i style="background:rgb(${FRUITS[b.t].jelly})"></i>${FRUITS[b.t].name}${b.ice > 0 ? ' 氷' : ''}${g.stockReach && g.stockReach[i] ? ' ←取りに来た' : ''}` : '空カップ'}</button>`; }).join('');
   if (h !== toolHTML) { toolHTML = h; $('toolRow').innerHTML = h; $('toolRow').hidden = !h; }
 }
 $('toolRow').addEventListener('click', e => {

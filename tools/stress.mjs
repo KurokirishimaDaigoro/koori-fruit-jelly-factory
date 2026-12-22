@@ -40,7 +40,7 @@ function giveParts(g, rng) {
 }
 
 const problems = [], stalls = [];
-let steps = 0, sales = 0, iceSpill = 0, spillSec = 0, days = 0;
+let skipped = 0, steps = 0, sales = 0, iceSpill = 0, spillSec = 0, days = 0;
 for (let s = FIRST; s < FIRST + SEEDS; s++) {
   const seed = s * 104729, g = new Game(seed), rng = makeRng(seed ^ 0x5bd1e995);
   g.start();
@@ -50,7 +50,7 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
   const fail = (what, extra) => { problems.push({ seed, day: g.day, t: +g.time.toFixed(2), what, ...extra, parts }); };
   try {
     while (g.day < FROM + DAYS) {
-      const prevSales = g.stats.sales; // 入力の前に取る（ゼリーカップを渡すと、その場で売れる）
+      const prevSales = g.stats.sales, earned0 = g.earned, stIn = g.state; // 入力の前に取る（ゼリーカップを渡すと、その場で売れる）
       if (g.state === 'play') {
         // 上手な人くらいの手: 見本の手、客タップ、手動カット、ホールドとゼリーカップもときどき
         if ((tapT -= STEP) <= 0) { tapT = rng.range(0.35, 0.7); const b = PZ.bestGroup(g); if (b && !(rng.next() < 0.7 && PZ.overAim(g, b.g))) g.tapCell(b.x, b.y); } // 受け口からあふれる手は7割がた待つ（ときどき あふれさせる）
@@ -69,7 +69,18 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
       g.step(STEP); steps++;
       // 境界の見張り（2026-12-23 追加）: 出来事を毎刻み受け取り、あふれの秒・閉店の回数・受け口・免除・行列の数を確かめる
       { const ev = g.drainEvents(); let evSec = 0, ends = 0;
-        for (const e of ev) { if (e.type === 'spill') evSec += e.sec || 0; if (e.type === 'dayEnd') ends++; }
+        let evPrice = 0;
+        for (const e of ev) {
+          if (e.type === 'spill') evSec += e.sec || 0; if (e.type === 'dayEnd') ends++; if (e.type === 'sale') evPrice += e.price;
+          if (e.type === 'siren' && !(e.level >= 1 && e.level === g.queueLv)) fail('サイレンが行列の段階と合わない', { lv: e.level, now: g.queueLv });
+          if (e.type === 'aroma') { if (e.on === g._aromaLast) fail('いい匂いの入った／外れたが続けて同じ', { on: e.on }); g._aromaLast = e.on; }
+          if (e.type === 'dayStart') g._aromaLast = false;
+        }
+        if (stIn === 'play' && g.state !== 'result' && g.earned - earned0 !== evPrice && CFG.cust.partialPay === 0) fail('売上の増え方と売れた出来事が合わない', { d: g.earned - earned0, ev: evPrice });
+        if (g.coins < 0) fail('コインがマイナス', { c: g.coins });
+        if (g.queueLv < 0 || g.queueLv > 3) fail('行列の段階が範囲の外', { lv: g.queueLv });
+        for (const c of g.cust) if (c && c.cup.vol > CFG.cup.size + 0.02) { fail('コップが1杯より多い', { v: +c.cup.vol.toFixed(3) }); break; }
+        for (const k of g.stocks) if (k && k.vol > CFG.cup.size + 0.02) { fail('ゼリーカップが1杯より多い', { v: +k.vol.toFixed(3) }); break; }
         if (g.state === 'play' || st0 === 'play') {
           if (Math.abs((g.stats.spillSec - (st0 === 'play' ? spill0 : 0)) - evSec) > 1e-6 && g.stats.spillSec >= spill0) fail('あふれの秒と出来事の秒が合わない', { stat: +(g.stats.spillSec - spill0).toFixed(4), ev: +evSec.toFixed(4) });
           if (ends > 1) fail('1刻みに閉店が2回', { ends });
@@ -100,14 +111,15 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
           lastSale = g.time;
         }
       } else if (g.state === 'result') {
-        if (g.cleared) { g.chooseReward(rng.int(3)); if (g.pending) g.placePending(rng.int(g.slots.length)); }
+        if (g.cleared) { g.chooseReward(rng.int(3)); if (g.pending) g.placePending(rng.int(g.slots.length)); g._retries = 0; }
+        else if ((g._retries = (g._retries || 0) + 1) > 4) { g._retries = 0; g.nextDay(); skipped++; } // もう一度のおまけには上限があり、後半は届かない日もある。5回目で次の日へ（止まらないように）
         else g.retryDay();
         base = inv(g); lastSale = g.time; // 新しい日（stats がリセットされる）
       }
     }
   } catch (e) { fail('例外', { err: String(e.stack || e).split('\n').slice(0, 3).join(' | ') }); }
 }
-console.log(`パーツ ${MODE}・DAY${FROM}〜${FROM + DAYS - 1}・${SEEDS}シード: ${steps} 刻み、${sales} 杯`);
+console.log(`パーツ ${MODE}・DAY${FROM}〜${FROM + DAYS - 1}・${SEEDS}シード: ${steps} 刻み、${sales} 杯${skipped ? `（届かず次の日へ ${skipped} 回）` : ''}`);
 console.log(`1日あたり: あふれ ${(spillSec / Math.max(1, days)).toFixed(1)} 秒、ふちからこぼれた氷 ${(iceSpill / Math.max(1, days)).toFixed(2)}（${days} 日）`);
 const uniq = new Map(); for (const p of problems) { const k = p.what; if (!uniq.has(k)) uniq.set(k, []); uniq.get(k).push(p); }
 if (!problems.length) console.log('問題なし');

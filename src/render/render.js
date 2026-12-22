@@ -69,8 +69,9 @@ export class Renderer {
         case 'jellyLand': case 'suckStart':
           this.burst(e.x,e.y,'#ffa627',4,80,'spark');
           break;
+        case 'stockTake': this.burst(e.x, e.y, rgb(FRUITS[e.t].jelly), 10, 120, 'drop'); this.text(e.x, e.y - 46, 'カップを持っていった！', COIN, 10); break; // 仮（CFG.stock.auto）
         case 'sale': {
-          const y = g.L.ty1 - 10;
+          const y = e.from === 'queue' ? e.y - 12 : g.L.ty1 - 10; // 行列のお客さんがカップを持っていったときは、そのマスの上に
           this.text(e.x, y, '+' + e.price, COIN, 19);
           if (e.combo >= 1) this.text(e.x, y - 40, 'れんぞく ×' + (1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * e.combo)).toFixed(1), MINT, 12);
           if (e.tier === 2) this.text(e.x, y - 22, '氷ちょうどいい！', '#bfeaff', 12);
@@ -501,6 +502,15 @@ export class Renderer {
       this.drawFruit(cu.want[0], q.x - (cu.want.length > 1 ? rad * 0.3 : 0), q.y, rad * 0.55, 0);
       if (cu.want.length > 1) this.drawFruit(cu.want[1], q.x + rad * 0.45, q.y - rad * 0.35, rad * 0.38, 0);
       c.globalAlpha = 1;
+    }
+    // 仮: カップを取りに来ているお客さん（CFG.stock.auto、要判断29）。手を上げる代わりに、黄色の輪が持っていくまでの時間で一周し、上に「カップ」の札（仕上げは Codex）
+    const R = g.stockReach || [], D = CFG.stock.auto ? CFG.stock.auto.delay : 1;
+    for (const r of R) {
+      if (!r) continue; const k = g.queue.indexOf(r.cu); if (k < 0) continue;
+      const q = this.qpos.get(r.cu) || L.qSlot(k, cap), f = Math.min(1, r.t / D);
+      c.strokeStyle = COIN; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, rad + 3, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.stroke();
+      rr(c, q.x - 13, q.y - rad - 15, 26, 11, 5); c.fillStyle = COIN; c.fill();
+      c.fillStyle = INK; c.font = `800 8px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('カップ', q.x, q.y - rad - 9.5);
     }
   }
   // 三角に「!」の警告記号

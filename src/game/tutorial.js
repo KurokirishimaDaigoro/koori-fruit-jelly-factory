@@ -47,4 +47,7 @@ export function stepTutorial(g, dt) {
     if (g.queueWarned) once(g, 'queue', TIPS.queue, L.fy + L.fH * 0.3, 4); // 行列の受け皿（工場の右下）をかくさない高さ
     else if (factoryFull(g)) once(g, 'full', TIPS.full, L.fBot - 26, 4);
   }
+  // 行列の警告（段階2以上）の帯は工場の上のはし（fy+6〜fy+26）に出る。吹き出しがそこにかかるなら下へずらす
+  // 吹き出しの高さは 1行18px＋10px（render の仮UI）。帯の下に4pxあける
+  if (g.tip && g.queueLv >= 2) { const h = g.tip.s.split('\n').length * 18 + 10, top = L.fy + 30 + h / 2; if (g.tip.y < top) g.tip.y = top; }
 }

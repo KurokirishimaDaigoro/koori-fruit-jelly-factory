@@ -459,7 +459,7 @@ export class Renderer {
     c.fillStyle = BERRY; ell(c, x, y + 3, 3, 3); c.fill();
     const a = -0.4 - Math.sin(nk.wave * Math.PI) * 0.9; // 上げた手
     c.save(); c.translate(x - 9, y - 1); c.rotate(a); c.fillStyle = '#fff3d9'; rr(c, -3, -11, 6, 12, 3); c.fill(); c.restore();
-    if (nk.boost > 0.005) { c.fillStyle = 'rgba(74,29,58,.7)'; rr(c, x - 12, y + 17, 24, 3, 1.5); c.fill(); c.fillStyle = COIN; rr(c, x - 12, y + 17, 24 * nk.boost / CFG.neko.max, 3, 1.5); c.fill(); }
+    if (nk.boost > 0.005) { c.fillStyle = 'rgba(74,29,58,.7)'; rr(c, x - 12, y + 17, 24, 3, 1.5); c.fill(); c.fillStyle = COIN; rr(c, x - 12, y + 17, 24 * Math.min(1, nk.boost / (CFG.neko.fullOn ? CFG.neko.fullMax : CFG.neko.max)), 3, 1.5); c.fill(); } // 仮: 満杯中の上限（案イ）までを1本で
   }
   drawCust(g, cu, i, x) {
     const c = this.c, L = g.L, P = CFG.cup;

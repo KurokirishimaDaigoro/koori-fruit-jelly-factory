@@ -120,7 +120,12 @@ export const CFG = {
   // 【まねきねこ】元ゲーム「改」と同じ。一定のリズムでタップすると来客が速くなる
   //  間隔 gapMin〜gapMax 秒のタップが、前回の間隔の ±tol 以内でつづくと combo+1。combo が minCombo 以上なら
   //  1回ごとに来客速度 +step（上限 max）。lapse 秒タップがないと combo が切れ、毎秒 decay ずつ戻る
-  neko: { gapMin: 0.18, gapMax: 1.1, tol: 0.22, minCombo: 3, step: 0.03, max: 0.35, lapse: 1.6, decay: 0.12 },
+  neko: { gapMin: 0.18, gapMax: 1.1, tol: 0.22, minCombo: 3, step: 0.03, max: 0.35, lapse: 1.6, decay: 0.12,
+    // 【満杯中のまねきねこ】要判断22 の案イ（2026-12-23 kawa 決定で試作、数値は仮）。ゼリー受けが満杯（g.tankFull）のあいだは、
+    // コンボ1回で step×fullStep 上がり、上限が fullMax になる。満杯でなくなったら、max を超えた分は fullDecay/秒で戻る。
+    // 計測で効果が薄く（DAY1 の満杯 −2〜4秒）、上の腕前で後半のあふれが増えたので、既定は false（前と同じ）。--set neko.fullOn=true で試せる
+    // （docs/balance/2026-12-23-neko-full.md）
+    fullOn: false, fullStep: 2.5, fullMax: 0.7, fullDecay: 0.25 },
   stock: { ice: 0.3 },        //【ゼリーカップ】氷ゼリーをコップの何割まで一緒にすくうか（0.3＝氷ぴったりボーナス）
   // 【店ランク】通算の販売杯数。元ゲームは 0/12/30/60/110/180 杯。本作は1日の杯数が多い（20〜60杯）ので約3倍
   ranks: [[0, 'はじめての屋台'], [30, '路地裏の人気屋台'], [90, '商店街の名物店'], [180, '行列のできる店'], [330, 'となり町まで評判の店'], [540, '伝説のゼリー工場']],

@@ -78,9 +78,10 @@ export class Game {
     if (gap > N.gapMin && gap < N.gapMax) nk.combo = (nk.gap > 0 && Math.abs(gap - nk.gap) <= nk.gap * N.tol) ? nk.combo + 1 : 1;
     else nk.combo = 1;
     nk.gap = gap; nk.last = this.t; nk.wave = 1;
-    if (nk.combo >= N.minCombo) nk.boost = Math.min(N.max, nk.boost + N.step);
+    const full = N.fullOn && this.tankFull; // 満杯中は効きやすい（案イ）
+    if (nk.combo >= N.minCombo) nk.boost = Math.min(full ? N.fullMax : N.max, nk.boost + N.step * (full ? N.fullStep : 1));
     this.stats.nekoTaps++;
-    this.emit('neko', { combo: nk.combo, boost: nk.boost });
+    this.emit('neko', { combo: nk.combo, boost: nk.boost, full });
     return true;
   }
   tapCustomer(i) { if (!this.canAct()) return false; return this.stockSel >= 0 ? TK.giveStock(this, this.stockSel, i) : TK.boostCust(this, i); }
@@ -218,6 +219,7 @@ export class Game {
     { // まねきねこ: リズムが途切れると少しずつ戻る
       const N = CFG.neko, nk = this.neko; nk.wave = Math.max(0, nk.wave - dt * 3.2);
       if (this.t - nk.last > N.lapse) { nk.combo = 0; nk.boost = Math.max(0, nk.boost - dt * N.decay); }
+      if (nk.boost > N.max && !(N.fullOn && this.tankFull)) nk.boost = Math.max(N.max, nk.boost - dt * N.fullDecay); // 満杯が終わったら、ふつうの上限まで戻る
     }
     this.idleT += dt; this.hintT -= dt;
     if (this.hintT <= 0) { this.hint = PZ.bestGroup(this); this.hintT = 0.3; }

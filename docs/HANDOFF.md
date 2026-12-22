@@ -1,6 +1,6 @@
 # 申し送りメモ（Opus → Codex）
 
-最終更新: 2026-12-22 Opus（客の行列とあふれ閉店）
+最終更新: 2026-12-22 Opus（見える行列 20マス・4列と、3段階の警告・サイレン）
 
 ## ファイル所有
 
@@ -44,9 +44,10 @@
 | `boost` | i, x | 客タップの吸引ブースト |
 | `custIn` / `leave` | i, x | 席に着いた（行列の先頭から）／待ちきれず帰る |
 | `queueIn` | n, cap, t | 客が来て行列に並んだ（n=並んでいる人数、t=欲しい味）。席が空いていれば同じ刻みで `custIn` も出る |
-| `queueWarn` | n, cap | 行列の空きが `CFG.queue.warn`（2）マス以下になった（空きが戻るまで1回だけ） |
+| `queueWarn` | level, n, cap | 警告の段階が上がった（level 1=注意 2=警告 3=危険。しきい値は `CFG.queue.warn` の割合） |
+| `siren` | level | 段階2以上のあいだ、`CFG.queue.sirenGap[level]` 秒ごと（2: 1.4秒、3: 0.7秒）。仮の音は audio.js |
 | `overflow` | n | 行列があふれた。直後に `dayEnd`（`overflow: true`, `cleared: false`）が出る |
-| `full` / `fail` | — | 工場がいっぱいでタップを止めた／マッチ不成立。満杯でも、客が欲しいのに足りない味は作れる（`PZ.canMake(g, t)` が true の味。`g.hint` も満杯のときはその味だけ） |
+| `full` / `fail` | — | 工場がいっぱいでタップを止めた／マッチ不成立。満杯でも、客が欲しいのに足りない味は作れる（`PZ.canMake(g, t)` が true の味）。詰み解除（`CFG.tank.unstick`）で、欲しい味の凍ったピースを解凍するマッチと、送れるマッチが1つもないときのマッチ・凍ったピースのタップも通る（グループごとの判定は `PZ.fullOk(g, grp, t)`、詰みかどうかは `PZ.fullStuck(g)`）。`g.hint` は満杯のとき通るマッチだけ |
 | `quota` / `last10` / `tick` / `dayStart` / `dayEnd` | met, s, day, fest, retry, note, cleared, overflow | 進行。`tick` は残り9〜1秒（10秒は `last10` が鳴る）。`dayStart.note` は2日目からの開店のひとこと（おまつり／ゆったり営業／かたさ、リトライ時は null） |
 | `gacha` / `place` / `coin` / `melt` / `shuffle` | — | その他 |
 | `holdArm` / `holdTake` / `holdSwap` | i / x, y, t, frozen | ホールド枠 |
@@ -60,7 +61,9 @@
   - `wob` は着地で縮んで戻る簡易ばね（見た目用）。描画側で自前のぷるぷるを作ってもよい。
 - 吸われている途中の塊は `g.jelly` から外れ、`g.cust[i].cup.cur` にある（`vol` が減っていく）。吸い込み口は `g.L.nozzle(i)`。
 - コップ: `g.cust[i].cup = { vol, mix[5], ice, cur }`。`cust.boost > 0` の間はブースト中。
-- 行列: `g.queue[]`（先頭＝次に座る客。中身は席の客と同じ形で、`want[]` が欲しい味）、容量 `g.queueCap()`、警告中 `g.queueWarned`、あふれた日 `g.overflowed`。レーンの位置は `g.L.lane = { x0, x1, y, h, sx0 }`（お店のいちばん下）。
+- 行列: `g.queue[]`（先頭＝次に座る客。中身は席の客と同じ形で、`want[]` が欲しい味）、容量 `g.queueCap()`、警告の段階 `g.queueLevel()`（0〜3）、あふれた日 `g.overflowed`。
+  - 受け皿の位置は `g.L.tray = { x0, x1, y0, y1, head }`（工場の右下、ベルトBの下の壁。物理ではフルーツが入らない）。
+  - マス k（0＝先頭）の中心は `g.L.qSlot(k, cap)` → `{ x, y, s(マスの大きさ), rows }`。いちばん下の列の左から右、次の列は右から左…のへび型で、上へ列が増える。1列のマス数は `CFG.queue.perRow`（5）。
 
 ## Codex にお願いしたいこと（優先順の案）
 
@@ -72,11 +75,12 @@
 6. tests/: `tools/bot.mjs` を短く回すスモークテスト、ブラウザでエラーなく1日回るテスト（`tools/walk.mjs` が実クリックで複数日を回すので土台にできる）。
 7. 満杯のときの盤面: 今は止められた手に「工場がいっぱい！」が出るだけ。`PZ.canMake(g, t)` が false の味を少し暗くする等で「欲しい味なら作れる」が見えるとよい。
 8. 後半の画面（docs/screens/late/）: ホールド3＋カップ3 でボタン列が2段になり、ゲーム画面が縮む。×4 カッターを並べるとゼリー受けの塊が 300〜400 個になる（src/game の1刻みは約1ms）。描画の負荷と見た目（細かい塊を寄せて描く等）の検討。ゲーム側で細かい塊を同じ味どうし合体させる必要があれば Opus に。
-9. **行列（2026-12-22 追加）**: 今はお店のいちばん下に高さ9pxのレーンとマスの玉だけ（docs/screens/queue/）。あふれると閉店なので、いちばん大事な情報のひとつ。
-   - 大きく見せたい: 参考画像のようなマスつきの受け皿に、客（か欲しい味の玉）が並んで、前へ進む動き。
-   - 空きが少ないときの警告: 今は赤い点滅と「あふれそう！」の文字だけ。音（`queueWarn`）と、あと1マスで強くする等。
-   - あふれた瞬間の演出（`overflow`）と、行列が進んだときの小さな気持ちよさ（`custIn`）。
-   - レイアウトに余裕がないので、ゼリー受けの高さ（`L.ty1`、物理に効く）を変える必要があれば Opus に。
+9. **行列（2026-12-22 追加、kawa の補足で20マス・4列の見える受け皿に作り直し）**: 仮版は docs/screens/queue/。あふれると閉店なので、いちばん大事な情報のひとつ。
+   - 受け皿（`drawQueue`）: 参考画像のようなマスつきの折り返しレーン。今は溝と丸いマスと、客＝Tシャツ色の丸＋フルーツの絵。ぷっくりしたマス、客が前のマスへすべる気持ちよさ（今は線形にすべるだけ）、座りに行く動き（`custIn`）。
+   - 警告（`drawQueueAlarm` と受け皿のふち）: 段階2で画面のふちが赤く脈打ち、工場の上に帯。段階3で強く速く、画面全体にも赤み。記号（△!）と「あと○人」で色だけに頼らない。仕上げで、太さ・脈の速さ・帯のデザインを詰めてほしい。
+   - サイレン（`siren`）: 仮の2音（三角波の上下）。元ゲームの「残り10秒で未達のサイレン」（10番）と音を揃えると良い。鳴りすぎに注意（要判断23）。
+   - あふれた瞬間（`overflow`）: 今は下がる音と「あふれた…」の文字だけ。
+   - 受け皿は工場の右下の壁の上にある。カッターのスロット（ベルトBの上）や、吹き出し（工場の中ほど）と重ならないようにしてある。位置を変えるなら `L.tray`（src/game/layout.js）を Opus に。
 10. 仮版で抜けている元ゲームの演出: 残り10秒で未達のときのサイレン（`dayEnd` で止める）、クリア時の拍手と紙吹雪（`dayEnd.cleared`）、コイン不足でガチャを押したときのボタンのゆれ（今は `fail` の音だけ）。
 
 ## 仮UIの場所（Codex が作り直すときの入口）
@@ -85,7 +89,7 @@
 
 | もの | 今の仮実装 | 読む状態・呼ぶもの |
 |---|---|---|
-| 行列のレーン | render `drawQueue`（お店のいちばん下）、`queueWarn` の文字、結果画面の「行列があふれて閉店…」（main.js `showResult`） | `g.queue` `g.queueCap()` `g.queueWarned` `g.overflowed` `g.L.lane` |
+| 行列の受け皿と警告 | render `drawQueue`（工場の右下）・`warnIcon`・`drawQueueAlarm`（画面のふちの赤と帯）、audio `siren` `overflow` `queueWarn`、結果画面の「行列があふれて閉店…」（main.js `showResult`） | `g.queue` `g.queueCap()` `g.queueLevel()` `g.overflowed` `g.L.tray` `g.L.qSlot(k, cap)` |
 | まねきねこ | render `drawNeko`（お店の右下） | `g.neko = { combo, boost(0〜0.35), wave(手をふる 1→0) }`、位置とタップ範囲 `g.L.neko`、タップ `g.nekoTap()` |
 | チュートリアル・ワンショットの吹き出し | render `drawFx` の末尾 | `g.tip = { s, y, t }`、`g.tut` 0〜3 |
 | ホールド枠・ゼリーカップ | HUD 下の DOM ボタン列 `#toolRow`（main.js `renderTools`） | `g.hold` `g.holdArm` `g.stocks` `g.stockSel`、`g.armHold(i)` `g.tapStock(k)`、カップ選択中は `g.tapCustomer(i)` が渡す |

@@ -93,6 +93,15 @@ export function brimY(g) {
   return L.ty1 - Math.min(L.ty1 - L.ty0 - 6, 2 * area / (L.tx1 - L.tx0));
 }
 
+// 前の日から持ち越した分のうち、まだ受け口を超えている量（ゼリー受け＋持ち越した工場のフルーツ − 受け口）。
+// 持ち越したフルーツがゼリーになる前に、客が飲む・ゼリーカップですくうと減る。持ち越したフルーツが全部ゼリーになれば 0（受け口より多くは入らない）
+export function carryExcess(g) {
+  let v = tankFlavorVol(g);
+  for (const b of g.bodies) if (b.carry && !b.ice && !b.frozen && !b.dead) v += b.vol;
+  for (const q of g.spawnQ) if (q.carry && !q.frozen) v += 1;
+  return Math.max(0, v - g.S.cap);
+}
+
 export function tankFlavorVol(g) { let v = 0; for (const j of g.jelly) if (!j.ice) v += j.vol; return v; }
 export function tankVolBy(g) {
   const v = [0, 0, 0, 0, 0]; let ice = 0;

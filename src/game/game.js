@@ -194,7 +194,10 @@ export class Game {
     this.combo = 0; this.lastSale = -99; this.frostT = PZ.frostGap(this); this.cleared = false; this.choices = null;
     this.stats = newStats();
     // 前の日から持ち越したゼリー受け・工場の中・落ちる途中で、受け口を超える分は、あふれても時間を減らさない（CFG.tank.spill.carryFree）
-    this.spillFree = CFG.tank.spill.on && CFG.tank.spill.carryFree ? Math.max(0, PZ.projectedVol(this) - this.S.cap) : 0;
+    // 免除は「持ち越した分があふれる」ときだけ。いま工場にある・落ちる途中のものに carry の印を付け、毎刻み TK.carryExcess まで減らす
+    // （持ち越した分が飲まれたりすくわれたりして減ったら、残りの免除もそこで消える。後で作ったゼリーのあふれには使わない）
+    for (const b of this.bodies) b.carry = true; for (const q of this.spawnQ) q.carry = true;
+    this.spillFree = CFG.tank.spill.on && CFG.tank.spill.carryFree ? TK.carryExcess(this) : 0;
     // 行列は毎日からっぽから（席のお客さんは前と同じく持ち越す。吸っている途中のゼリーを失わないため）
     this.queue = []; this.arriveT = CFG.queue.first; this.queueWarned = false; this.queueLv = 0; this.queueLvT = 0; this.sirenT = 0; this.sirenN = 0; this.tankFull = false; this.aroma = 0; this.aromaOn = false; this.overflowed = false;
     this.state = 'play';
@@ -212,6 +215,7 @@ export class Game {
     this.pt += dt;
     const pd = this.stop > 0 ? 0 : dt; if (this.stop > 0) this.stop -= dt; // 手で切った瞬間は工場を一瞬止める（時計は止めない）
     PZ.stepPuzzle(this, dt);
+    if (this.spillFree > 0) this.spillFree = Math.min(this.spillFree, TK.carryExcess(this));
     if (pd > 0) { FA.stepFactory(this, pd); TK.stepTank(this, pd); }
     TK.stepSpillFx(this, dt);
     TK.stepCustomers(this, dt);

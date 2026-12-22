@@ -196,6 +196,8 @@ export function stepStockAuto(g, dt) {
     if (r.t >= A.delay) takeStock(g, k, r.cu);
   }
 }
+// 「そこまで」（時間切れ・あふれ閉店）: 取りに来ているお客さんは全員やめる
+export function dropAllReach(g) { const R = g.stockReach; if (!R) return; for (let k = 0; k < R.length; k++) if (R[k]) { R[k] = null; g.emit('stockReach', { k, on: false }); } }
 // 取りに来ていたお客さんが席に座ったら、取りに来るのはやめる（席のお客さんには手で渡す）。同じ刻みのうちに外す
 function dropReach(g, cu) { const R = g.stockReach; if (!R) return; for (let k = 0; k < R.length; k++) if (R[k] && R[k].cu === cu) { R[k] = null; g.emit('stockReach', { k, on: false }); } }
 function takeStock(g, k, cu) {

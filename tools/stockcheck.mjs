@@ -41,4 +41,18 @@ const evs = g => g.drainEvents().map(e => e.type);
   g.cust[0] = null; g.drainEvents(); g.arriveT = 1e9; g.step(1 / 60);
   const ev = g.drainEvents().filter(e => e.type === 'stockReach');
   ok(before && !g.stockReach[0] && g.stocks[0] && g.cust[0] && g.cust[0].want[0] === 0 && ev.some(e => e.on === false), 'I 取りに来ている人が席に座ったら、同じ刻みでやめる（カップは残る）', { 前: before, 席: g.cust[0] && g.cust[0].want }); }
+// J) 取りに来ている途中で「そこまで」（時間切れ・あふれ閉店）: 取りに来るのをやめ（やめた出来事も出す）、結果画面に輪が残らない。カップは残る
+{ const g = setup([[0]]); run(g, 0.3); const before = !!(g.stockReach && g.stockReach[0]); g.drainEvents(); g.endDay();
+  const ev = g.drainEvents().filter(e => e.type === 'stockReach');
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  ok(before && !(g.stockReach || []).some(Boolean) && ev.some(e => e.on === false) && g.stocks[0], 'J 取りに来ている途中で「そこまで」: やめる（結果画面に輪が残らない、カップは残る）', { 前: before, 後: (g.stockReach || []).filter(Boolean).length, 状態: g.state }); }
+// K) とっておいた（選んだ）カップは、ホールド枠を押すと選ぶのが外れる（元ゲームと同じ、選べるのは1つ）。そのあと合う客が持っていく（今のふるまいの記録）
+{ const g = setup([[0]]); g.applyPart(PARTS.find(p => p.id === 'hold')); g.tapStock(0); run(g, 1); const kept = !!g.stocks[0];
+  g.armHold(0); run(g, 1);
+  ok(kept && g.stockSel === -1 && g.stocks[0] === null, 'K （記録）とっておいたカップも、ホールド枠を押すと選ぶのが外れて、持っていかれる', { とっておけた: kept, 後: !!g.stocks[0] }); }
+// L) とっておいたカップは「そこまで」で選ぶのが外れる（元ゲームと同じ）。次の日、合う客が来ると持っていく（今のふるまいの記録）
+{ const g = setup([[3]]); g.tapStock(0); run(g, 0.5); g.endDay(); for (let i = 0; i < 120; i++) g.step(1 / 60);
+  const sel = g.stockSel, has = !!g.stocks[0]; g.showResult && g.state !== 'result' && g.showResult();
+  g.nextDay ? g.nextDay() : g.retry(); g.queue = [Object.assign(TK.newCust(g), { want: [0] })]; run(g, 1);
+  ok(has && sel === -1 && g.stocks[0] === null, 'L （記録）とっておいたカップは日をまたぐと選ぶのが外れ、次の日に持っていかれる', { 次の日: g.day, 選択: sel }); }
 console.log(bad ? `NG ${bad} 件` : 'すべて OK'); process.exit(bad ? 1 : 0);

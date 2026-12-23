@@ -103,7 +103,8 @@ for (let s = FIRST; s < FIRST + SEEDS; s++) {
         }
         if (g.state === 'play') {
           const over = TK.tankFlavorVol(g) - g.S.cap, deadTop = g.jelly.some(j => j.dead && !j.ice);
-          if (over > 0.05 && !deadTop) fail('受け口を超えたまま', { over: +over.toFixed(3) });
+          if (CFG.tank.spill.on && over > 0.05 && !deadTop) // あふれ（spill.on）のときだけ。spill.on=false（前の「満杯で止まる」形）では、受け口より上にたまってよい
+            fail('受け口を超えたまま', { over: +over.toFixed(3) });
           if ((g.spillFree || 0) < -1e-9) fail('免除がマイナス', { f: g.spillFree });
           if (st0 === 'play' && (g.spillFree || 0) > ex0 + 1e-6) fail('免除が持ち越しの超えた分より多い', { f: +g.spillFree.toFixed(3), ex: +ex0.toFixed(3) }); // 刻みのはじめに carryExcess まで減らす作りなので、はじめの値と比べる
           if (g.queue.length > TK.queueCap(g)) fail('行列がマスより多い', { n: g.queue.length, cap: TK.queueCap(g) });

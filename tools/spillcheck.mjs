@@ -24,8 +24,8 @@ const tapBest = async brim => { const p = await page.evaluate(async brim => { co
 let shotA = false, shotS = false;
 for (let i = 0; i < 200; i++) {
   const s = await S(); if (i % 10 === 0) say("  " + JSON.stringify(s)); if (s.state !== "play") break;
-  if (!shotA && s.on && s.aroma > 0.6 && s.spillSec === 0) { const f = await frozenShot(page, S, OUT + '/spill-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
-  if (shotA && !shotS && s.spillSec > 0) { await page.waitForTimeout(120); const f = await frozenShot(page, S, OUT + '/spill-2-spill.png'); shotS = true; say('あふれた ' + (f.same ? '' : 'NG 撮るあいだに状態が変わった ') + JSON.stringify(f.s)); }
+  if (!shotA && s.on && s.aroma > 0.6 && s.spillSec === 0) { const f = await frozenShot(page, S, OUT + '/spill-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); }
+  if (shotA && !shotS && s.spillSec > 0) { await page.waitForTimeout(120); const f = await frozenShot(page, S, OUT + '/spill-2-spill.png'); shotS = true; say('あふれた ' + (f.same ? '' : 'NG 撮るあいだに状態が変わった ') + `（止めた操作 ${f.blocked}回） ` + JSON.stringify(f.s)); }
   await tapBest(!shotA || shotS); await page.waitForTimeout(400); // まずギリギリまで→匂いが強まったら1度あふれさせる→またギリギリ
 }
 await page.waitForFunction(() => __kfj.g.state !== 'play', null, { timeout: 90000 });

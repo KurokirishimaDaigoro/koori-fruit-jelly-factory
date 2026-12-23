@@ -51,7 +51,7 @@ await page.evaluate(() => { const g = __kfj.g; for (let i = 0; i < 3; i++) g.app
 await page.waitForFunction(() => __kfj.g.state === 'play');
 await autoplay(350, false, false);
 const s2 = await waitFor(s => s.lv >= 2 && s.aroma > 0.5 && s.fx > 0, 900);
-if (s2) { const f = await frozenShot(page, S, `${OUT}/together.png`); say('あふれ・いい匂い・行列の警告が同時 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); } else say('同時の場面は作れなかった ' + JSON.stringify(await S()));
+if (s2) { const f = await frozenShot(page, S, `${OUT}/together.png`); say('あふれ・いい匂い・行列の警告が同時 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); } else say('同時の場面は作れなかった ' + JSON.stringify(await S()));
 // 3) ポーズ → つづける
 const st = await S();
 if (st.st === 'play') {

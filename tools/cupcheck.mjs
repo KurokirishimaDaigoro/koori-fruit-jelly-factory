@@ -29,9 +29,9 @@ const S = () => page.evaluate(() => { const g = __kfj.g; return { stocks: g.stoc
 const clip = { x: 0, y: 330, width: 390, height: 470 };
 await boot(21);
 say('場面 ' + JSON.stringify(await scene()));
-await page.waitForTimeout(450); { const f = await frozenShot(page, S, `${OUT}/cup-1-reach.png`, { clip }); say('1) 取りに来ている ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
+await page.waitForTimeout(450); { const f = await frozenShot(page, S, `${OUT}/cup-1-reach.png`, { clip }); say('1) 取りに来ている ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); }
 await page.waitForFunction(() => __kfj.g.stocks[0] === null, null, { timeout: 3000 }); await page.waitForTimeout(120);
-{ const f = await frozenShot(page, S, `${OUT}/cup-2-take.png`, { clip }); say('2) 持っていった ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
+{ const f = await frozenShot(page, S, `${OUT}/cup-2-take.png`, { clip }); say('2) 持っていった ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); }
 // 3) カップ2つ目を満たし、選んでおく（とっておく）
 await page.evaluate(() => { const g = __kfj.g; g.queue.push(Object.assign({}, g.queue[0], { want: [0], cup: { vol: 0, mix: [0, 0, 0, 0, 0], ice: 0, cur: null } })); g.tapStock(1); g.tapStock(1); }); // 1回目で満たし、2回目で選ぶ
 await page.waitForTimeout(1500); say('3) 選んだカップ（とっておく） ' + JSON.stringify(await S())); await page.screenshot({ path: `${OUT}/cup-3-keep.png` });

@@ -30,8 +30,8 @@ say('DAY9 開店 ' + JSON.stringify(await S()));
 let shotA = false, shotQ = false;
 for (let i = 0; i < 900; i++) { const s = await S(); if (s.st !== 'play') break;
   if (i % 50 === 0) say('  ' + JSON.stringify(s));
-  if (!shotA && s.aroma > 0.8) { const f = await frozenShot(page, S, OUT + '/late-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
-  if (!shotQ && s.lv >= 2) { const f = await frozenShot(page, S, OUT + '/late-2-queue.png'); shotQ = true; say('行列の警告 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった')); }
+  if (!shotA && s.aroma > 0.8) { const f = await frozenShot(page, S, OUT + '/late-1-aroma.png'); shotA = true; say('いい匂い ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); }
+  if (!shotQ && s.lv >= 2) { const f = await frozenShot(page, S, OUT + '/late-2-queue.png'); shotQ = true; say('行列の警告 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); }
   await page.waitForTimeout(100); }
 say('DAY9 の終わり ' + JSON.stringify(await S()));
 await page.waitForFunction(() => !document.getElementById('modal').hidden, null, { timeout: 30000 }); await page.waitForTimeout(400);

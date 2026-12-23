@@ -7,6 +7,7 @@
 // 6) 客のコップから戻ったゼリーで受け口を超える（客があきらめる）: 上からこぼれて、時間は減らない。次の1つぶんだけ罰
 // 5) DAY3 の開店: 序盤のあふれの軽さ（要判断25）が終わることを吹き出しで知らせる。DAY3 で1回あふれさせて、減る秒が3倍に戻ったか
 import { createRequire } from 'module';
+import { frozenShot } from './freezeshot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.argv[2] || 'docs/screens/bowl2';
 const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -50,7 +51,7 @@ await page.evaluate(() => { const g = __kfj.g; for (let i = 0; i < 3; i++) g.app
 await page.waitForFunction(() => __kfj.g.state === 'play');
 await autoplay(350, false, false);
 const s2 = await waitFor(s => s.lv >= 2 && s.aroma > 0.5 && s.fx > 0, 900);
-if (s2) { await page.screenshot({ path: `${OUT}/together.png` }); say('あふれ・いい匂い・行列の警告が同時 ' + JSON.stringify(s2)); } else say('同時の場面は作れなかった ' + JSON.stringify(await S()));
+if (s2) { const f = await frozenShot(page, S, `${OUT}/together.png`); say('あふれ・いい匂い・行列の警告が同時 ' + JSON.stringify(f.s) + (f.same ? '' : '  NG 撮るあいだに状態が変わった') + `  （止めているあいだに止めた操作 ${f.blocked}回）`); } else say('同時の場面は作れなかった ' + JSON.stringify(await S()));
 // 3) ポーズ → つづける
 const st = await S();
 if (st.st === 'play') {

@@ -7,7 +7,7 @@
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
 //   node tools/bot.mjs --p neko=0.5          # 手が空いたときにまねきねこを0.5秒リズムでたたく
-//   node tools/bot.mjs --give bell=2         # 開店前にパーツを持たせる（呼び込みベル2つ。カッター以外）
+//   node tools/bot.mjs --give bell=2         # 開店前にパーツを持たせる（呼び込みベル2つ。cut2=2 などカッターも付く）
 //   node tools/bot.mjs --p unstick=wise      # 満杯の詰み解除の使い方（use=今まで／skip=使わない／wise=人らしく）
 //   node tools/bot.mjs --json out.json
 //   node tools/bot.mjs --starve ...                         # 要判断5 の材料: 欲しい味が受けにあるのに飲めない時間（既定の表は変わらない）
@@ -28,7 +28,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--trace') { opt.trace = +v; i++; }
   else if (a === '--starve') opt.starve = true;
   else if (a === '--p') { (opt.pset ||= []).push(v); i++; }
-  else if (a === '--give') { (opt.give ||= []).push(v); i++; } // --give bell=2: 開店前にパーツを持たせる（カッター以外）
+  else if (a === '--give') { (opt.give ||= []).push(v); i++; } // --give bell=2: 開店前にパーツを持たせる（カッターは取り付け位置に付ける）
   else if (a === '--verbose' || a === '-v') opt.verbose = true;
 }
 for (const s of opt.sets) { // a.b.c=値
@@ -221,7 +221,7 @@ function trace(g) {
 
 function runSeed(seed, P) {
   const g = new Game(seed), brain = { rng: g.rng, churns: 0 };
-  for (const s of opt.give || []) { const [id, n] = s.split('='), p = PARTS.find(q => q.id === id); for (let k = 0; k < (+n || 1); k++) g.applyPart(p); }
+  for (const s of opt.give || []) { const [id, n] = s.split('='), p = PARTS.find(q => q.id === id); for (let k = 0; k < (+n || 1); k++) { if (p.cut) take(g, p); else g.applyPart(p); } } // カッターは取り付け位置に付ける（take → placeCutter）
   g.start();
   const days = [];
   let retries = 0;

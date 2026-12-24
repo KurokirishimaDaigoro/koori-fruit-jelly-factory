@@ -1,7 +1,7 @@
 // 描画（フルーツ工場とゼリーのお店）
 // ゲーム状態 g を読むだけで書き換えない。演出用の粒子などはこのファイル内の fx に持つ。
 import { FRUITS, CFG } from '../game/config.js';
-import { tankFlavorVol, brimY, aromaFrom, bowl, levelY } from '../game/tank.js';
+import { tankFlavorVol, brimY, aromaFrom, bowl, levelY, rushMul } from '../game/tank.js';
 import { clamp } from '../game/rng.js';
 
 const INK = '#45213b', CREAM = '#fff3d9', STEEL = '#9fb4c0', COIN = '#ffcf3f', MINT = '#7ee0c3', BERRY = '#ff5c7a';
@@ -74,6 +74,7 @@ export class Renderer {
           const y = e.from === 'queue' ? e.y - 12 : g.L.ty1 - 10; // 行列のお客さんがカップを持っていったときは、そのマスの上に
           this.text(e.x, y, '+' + e.price, COIN, 19);
           if (e.combo >= 1) this.text(e.x, y - 40, 'れんぞく ×' + (1 + Math.min(CFG.price.comboMax, CFG.price.comboStep * e.combo)).toFixed(1), MINT, 12);
+          if (e.rush > 1) this.text(e.x, y - 56, '行列ボーナス ×' + e.rush.toFixed(1), COIN, 12); // 仮（Opus）: 呼び込みベルの行列ボーナス。仕上げは Codex
           if (e.tier === 2) this.text(e.x, y - 22, '氷ちょうどいい！', '#bfeaff', 12);
           else if (e.tier === -1) this.text(e.x, y - 22, '氷おおすぎ…', STEEL, 12);
           const level = Math.min(4,e.combo);
@@ -481,7 +482,8 @@ export class Renderer {
     c.textAlign = 'left'; c.font = `700 10px ${FONT}`; c.fillStyle = lv >= 2 ? '#ffafc2' : lv === 1 ? COIN : CREAM;
     c.fillText(`行列 ${n}/${cap}`, T.x0 + (lv >= 1 ? 15 : 2), hy);
     c.textAlign = 'right'; c.font = `700 9px ${FONT}`;
-    c.fillText(lv >= 2 ? `あと${cap - n}人` : '↓先頭', T.x1 - 1, hy);
+    const rush = rushMul(g); // 仮（Opus）: ベルの行列ボーナス中は、注意の段階の見出しに倍率を出す
+    c.fillText(lv >= 2 ? `あと${cap - n}人` : rush > 1 ? `ボーナス×${rush.toFixed(1)}` : '↓先頭', T.x1 - 1, hy);
     // レーン（へび型の溝）
     const s0 = L.qSlot(0, cap), rows = s0.rows, per = CFG.queue.perRow;
     c.strokeStyle = 'rgba(200,235,245,.10)'; c.lineWidth = s0.s * 0.78; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();

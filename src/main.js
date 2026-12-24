@@ -156,7 +156,8 @@ let last = 0, acc = 0, hudT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (!modalOpen) { acc += dt * SPEED; let n = 0; const max = 4 * SPEED; while (acc >= STEP && n < max) { g.step(STEP); acc -= STEP; n++; } if (n === max) acc = 0; }
-  const evs = R.cues(g, g.drainEvents()); R.onEvents(g, evs); A.onEvents(evs);
+  const evs = R.cues(g, g.drainEvents()); R.onEvents(g, evs);
+  A.onEvents(evs, { playing: !modalOpen && g.state === 'play', time: g.time, day: g.day, fest: g.fest, queueLv: g.queueLv || 0, combo: g.combo, own: g.own }); // 2つめは「続く音」用の状態（docs/SOUND-BRIEF.md）。今の audio.js は使っていない
   // 仮: 受け口からあふれて残り時間が減ったら、時計の数字を跳ねさせる（仕上げは Codex）
   // 時間の減らないあふれ（持ち越し・戻り）では跳ねない
   if (evs.some(e => e.type === 'spill' && e.sec > 0.005)) { const tm = $('timer'); tm.classList.remove('hit'); void tm.offsetWidth; tm.classList.add('hit'); $('hTime').textContent = Math.ceil(g.time); }

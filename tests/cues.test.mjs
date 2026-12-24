@@ -30,9 +30,11 @@ test('販売による昇格を一度だけ通知し、元のイベントは保�
 
 test('警告と昇格は既存のミュートに従う', () => {
   const audio = new Audio();
-  audio.AC = {};
+  // 音の出口は偽物（音量のつまみだけ）。鳴らす指示の数だけを見る
+  const knob = () => ({ gain: { setTargetAtTime() {} } });
+  audio.AC = { currentTime: 0 }; audio.master = knob(); audio.duck = knob(); audio.bus = audio.until.map(knob);
   const tones = [];
-  audio.tone = (...args) => tones.push(args);
+  audio.tone = (...args) => tones.push(args); audio.noise = audio.sample = () => {};
   const cues = [{ type:'siren', level: 2 }, { type:'rankUp' }];
   audio.muted = true;
   audio.onEvents(cues);

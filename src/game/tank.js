@@ -163,13 +163,14 @@ function sell(g, i) {
 }
 // 売れたときの共通の処理（席のお客さん・行列からカップを持っていったお客さん）
 function saleOf(g, cu, where) {
-  const q = priceOf(g, cu.cup);
+  const q = priceOf(g, cu.cup), rush = rushMul(g);
+  if (rush > 1) { q.price = Math.round(q.price * rush); g.stats.rushSales = (g.stats.rushSales || 0) + 1; }
   g.combo = comboLive(g) ? g.combo + 1 : 0; g.lastSale = g.pt;
   g.cups++; g.dayCups++;
   const wasMet = g.earned >= g.quota;
   g.coins += q.price; g.earned += q.price; g.score += q.price * 10 + (q.tier === 2 ? 50 : 0);
   g.stats.sales++; g.stats.soldVol += cu.cup.vol;
-  g.emit('sale', { ...where, price: q.price, tier: q.tier, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
+  g.emit('sale', { ...where, price: q.price, tier: q.tier, rush, combo: g.combo, mix: cu.cup.mix.slice(), ice: cu.cup.ice });
   if (!wasMet && g.earned >= g.quota) { g.stats.metAt = g.time; g.emit('quota'); }
 }
 
@@ -267,6 +268,9 @@ function returnJelly(g, t, ice, vol, x, y) {
 }
 
 // ---- 行列 ----
+// 呼び込みベルの「行列ボーナス」（要判断24 追記、リスクを取った人が報われる形）: 行列が CFG.queue.bellRush.from の段階以上のあいだ、
+// 売上 ×(1 + per × ベルの数)。段階は画面に出ている g.queueLv（注意=1）。出来事 sale の rush に倍率が入る（1 ならボーナスなし）
+export const rushMul = g => { const R = CFG.queue.bellRush, n = g.own.bell || 0; return R && R.per > 0 && n > 0 && (g.queueLv || 0) >= R.from ? 1 + R.per * n : 1; };
 export const queueCap = g => CFG.queue.cap + CFG.queue.capPerBench * (g.own.bench || 0) + CFG.queue.bellCap * (g.own.bell || 0);
 // 警告の段階 0〜3（埋まった割合が CFG.queue.warn の何番目まで来たか）
 // 行列の危険度の段階。上がるのはしきい値ちょうど、下がるのはしきい値より warnHyst 下まで減ってから（客が1人座るたびに段階が上下してサイレンが強に戻るのを防ぐ）

@@ -17,7 +17,7 @@
 | `tools/walk.mjs` | Opus | 実ブラウザで DAY1 から複数日を通しで遊ぶ（本物のクリックで、ガチャ・配置・売却・ごほうび・ポーズ・未達→リトライ・DAY1から、を踏む）。tests/ の土台にしてよい |
 | `SPEC.md` | Opus | 仕様 |
 | `src/render/` | **Codex**（初版は Opus の仮実装） | Canvas 2D 描画・演出粒子 |
-| `src/audio/` | **Codex**（初版は Opus の仮実装） | WebAudio 合成音 |
+| `src/audio/` | **Codex**（2026-12-24 にユーザーが渡した音へ差し替え） | WebAudio 合成音＋`factory.mp3`（BGM）・`foley.wav`（効果音集） |
 | `tests/` | **Codex** | 自動テスト |
 | `index.html` `src/main.js` `src/style.css` | 境界（どちらが触ってもよいが、触ったらここに一言） | 起動・入力・HUD・モーダル |
 
@@ -40,7 +40,7 @@
 | `jelly` / `iceJelly` | x, y(工場内), t, vol | ゼリー化した瞬間（瓶の底を抜けて落ちる演出） |
 | `jellyLand` | x, y, t, ice, vol | ゼリー受けに着地（ぷるん） |
 | `suckStart` / `suckEnd` | i(席), x, y, t, ice, vol, jx, jy | 吸い込み開始／1塊吸い終わり |
-| `sale` | i, x, price, tier(氷 -1/0/1/2), combo, mix[], ice | 販売成立 |
+| `sale` | i, x, price, tier(氷 -1/0/1/2), rush, combo, mix[], ice | 販売成立。`rush`>1 は呼び込みベルの行列ボーナス（price は掛けたあとの値） |
 | `boost` | i, x | 客タップの吸引ブースト |
 | `custIn` / `leave` | i, x | 席に着いた（行列の先頭から）／待ちきれず帰る |
 | `queueIn` | n, cap, t | 客が来て行列に並んだ（n=並んでいる人数、t=欲しい味）。席が空いていれば同じ刻みで `custIn` も出る |
@@ -219,3 +219,15 @@
 - **ゲーム側**: 当たりの二重ループを格子にする案は、遅くなるうえ結果も変わるので、やめた。ゲーム側を軽くするなら、フルーツの動き（壁・ベルトの当たり）が先。
 - **ゲーム側（2026-12-23 追記、docs/checks/2026-12-23-step-profile.md）**: 1刻みの内訳は、ゼリー受けの物理 51%（ほとんどがゼリー同士の当たりの二重ループ）、工場の物理 29%。当たりを並んだ数の配列で回すと、結果は1ビットも変わらずに node で 14% 速くなった。ただし実ブラウザ CPU ×4 では、フレーム間隔 約150 ms のうち1刻みは約2.2 ms（1フレーム4刻みで約9 ms）で、差はゆれに埋もれた。**遅さの大もとは刻みの外**なので、取り入れていない。刻みの重さを変える最適化をするときは `tools/stepprof.mjs` の指紋で、結果が同じかを確かめる。
 
+## 呼び込みベルの行列ボーナス（2026-12-24、要判断24）と音の依頼書
+- 行列が注意の段階（`g.queueLv` 1）以上のあいだ、売値が ×(1 + `CFG.queue.bellRush.per` × ベルの数)。倍率は `TK.rushMul(g)`（1 ならボーナスなし）。
+- 仮表示（Opus）: 売れたとき「行列ボーナス ×1.7」（render の `sale`）、行列の見出しの右に「ボーナス×1.7」（注意の段階だけ。警告から上は「あとn人」を優先）。
+- 仕上げのお願い: 「危ないけれど得をしている」が一目で分かる見た目と、`rush`>1 のときの一段豪華な音。警告の赤・サイレンより目立たせない。
+- 行列は最大 32マス（ベンチ4＋ベル4、7列）になる。今の受け皿に収まることは確認済み（docs/screens/bell-rush/cap32.png）。
+- **音を外の作り手・別の AI に渡すときは [SOUND-BRIEF.md](SOUND-BRIEF.md)**（出来事の一覧・差し替えの約束・優先順位）。だれが作るかが決まるまで、`src/audio/audio.js` は同時に2人でさわらない。
+
+## 音の差し替え（2026-12-24）
+- `src/audio/audio.js` は、ユーザーが渡した音（[SOUND-ASSETS.md](SOUND-ASSETS.md)）に置きかわった。**前の audio.js を元にした変更を上書きしないこと。** 直すときは今の `master`・`background`・`cue`・`GAP` を調整する。
+- `A.onEvents(evs, st)` の `st` を BGM が使う（main.js から渡している）。
+- 確認の道具: `node tests/audio-smoke.mjs`（模擬）、`tools/audiocheck.mjs`（実ブラウザで録音）、`tools/audiolevels.mjs`（音ごとの大きさ）。
+- 残り: スマホ実機のスピーカー・イヤホンで聞く。BGM の和音は録音で固定なので、フルーツの音が和音に合わせて動くことはまだない。

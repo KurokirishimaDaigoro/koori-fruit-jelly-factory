@@ -49,7 +49,7 @@ node tools/queuecheck.mjs docs/screens/queue
 ## フォルダ
 
 - `src/game/` ルール・数値・物理（数値は `src/game/config.js` に集約）
-- `src/render/` 描画、`src/audio/` 合成音、`src/main.js` 起動・入力・HUD
+- `src/render/` 描画、`src/audio/` 音（合成音＋素材2つ）、`src/main.js` 起動・入力・HUD
 - `tools/` ボットとスクリーンショット、`docs/` 申し送り（`HANDOFF.md`）とバランス記録
 
 ## 開発体制

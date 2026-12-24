@@ -17,7 +17,7 @@
 | `tools/walk.mjs` | Opus | 実ブラウザで DAY1 から複数日を通しで遊ぶ（本物のクリックで、ガチャ・配置・売却・ごほうび・ポーズ・未達→リトライ・DAY1から、を踏む）。tests/ の土台にしてよい |
 | `SPEC.md` | Opus | 仕様 |
 | `src/render/` | **Codex**（初版は Opus の仮実装） | Canvas 2D 描画・演出粒子 |
-| `src/audio/` | **Codex**（初版は Opus の仮実装） | WebAudio 合成音 |
+| `src/audio/` | **Codex**（2026-12-24 にユーザーが渡した音へ差し替え） | WebAudio 合成音＋`factory.mp3`（BGM）・`foley.wav`（効果音集） |
 | `tests/` | **Codex** | 自動テスト |
 | `index.html` `src/main.js` `src/style.css` | 境界（どちらが触ってもよいが、触ったらここに一言） | 起動・入力・HUD・モーダル |
 
@@ -225,3 +225,9 @@
 - 仕上げのお願い: 「危ないけれど得をしている」が一目で分かる見た目と、`rush`>1 のときの一段豪華な音。警告の赤・サイレンより目立たせない。
 - 行列は最大 32マス（ベンチ4＋ベル4、7列）になる。今の受け皿に収まることは確認済み（docs/screens/bell-rush/cap32.png）。
 - **音を外の作り手・別の AI に渡すときは [SOUND-BRIEF.md](SOUND-BRIEF.md)**（出来事の一覧・差し替えの約束・優先順位）。だれが作るかが決まるまで、`src/audio/audio.js` は同時に2人でさわらない。
+
+## 音の差し替え（2026-12-24）
+- `src/audio/audio.js` は、ユーザーが渡した音（[SOUND-ASSETS.md](SOUND-ASSETS.md)）に置きかわった。**前の audio.js を元にした変更を上書きしないこと。** 直すときは今の `master`・`background`・`cue`・`GAP` を調整する。
+- `A.onEvents(evs, st)` の `st` を BGM が使う（main.js から渡している）。
+- 確認の道具: `node tests/audio-smoke.mjs`（模擬）、`tools/audiocheck.mjs`（実ブラウザで録音）、`tools/audiolevels.mjs`（音ごとの大きさ）。
+- 残り: スマホ実機のスピーカー・イヤホンで聞く。BGM の和音は録音で固定なので、フルーツの音が和音に合わせて動くことはまだない。

@@ -3,6 +3,7 @@
 //   node tools/bot.mjs                       # 既定: 5種類の腕前 × 20シード × 12日
 //   node tools/bot.mjs --profile core        # 以前からの3種類（casual/normal/good）だけ
 //   node tools/bot.mjs --days 8 --seeds 50
+//   node tools/bot.mjs --seeds 24 --seed0 24   # 25〜48番目のシード（同じ設定のゆれの幅を見る）
 //   node tools/bot.mjs --profile normal --verbose
 //   node tools/bot.mjs --set quota.a=60 --set cup.rate=2   # CFG を一時的に上書き
 //   node tools/bot.mjs --p boost=0           # 腕前の設定を全プロファイルで上書き
@@ -21,6 +22,7 @@ for (let i = 0; i < args.length; i++) {
   const a = args[i], v = args[i + 1];
   if (a === '--days') { opt.days = +v; i++; }
   else if (a === '--seeds') { opt.seeds = +v; i++; }
+  else if (a === '--seed0') { opt.seed0 = +v; i++; } // --seed0 24: シードを 25番目から数える（同じ設定の別のシードの組で、ゆれの幅を見る）。既定 0
   else if (a === '--profile') { opt.profile = v; i++; }
   else if (a === '--retries') { opt.retries = +v; i++; }
   else if (a === '--json') { opt.json = v; i++; }
@@ -248,7 +250,7 @@ const out = {};
 for (const name of profs) {
   const P = PROFILES[name], runs = [];
   if (opt.trace) { runs.push(runSeed(opt.trace, P)); continue; }
-  for (let s = 1; s <= opt.seeds; s++) runs.push(runSeed(s * 7919, P));
+  for (let s = 1; s <= opt.seeds; s++) runs.push(runSeed((s + (opt.seed0 || 0)) * 7919, P));
   out[name] = runs;
   // 日ごとの集計（その日の最初の挑戦）
   console.log(`\n=== ${name}  (tap ${P.tap}s, boost ${P.boost || '-'}s, cut ${P.cut || '-'}s, miss ${P.miss})  seeds=${opt.seeds} retries=${opt.retries}`);
